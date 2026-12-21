@@ -4,4 +4,4 @@ What changed in each version of `@sharadox/payment-web-library`, newest first.
 
 ## 0.1.0
 
-Started from the Sharadox library template: the scaffold, its license and the branch flow.
+Payment requests (a fixed amount or a percentage of a total, due by a day, opening the start or the delivery), payment schedules split to the cent (Luis Pires Decor's 50% on acceptance and the rest before delivery is `TEST_PAYMENT_SCHEDULE`, a configuration, not a rule), payments by method (card, MB WAY, Multibanco, bank transfer, cash, credit) placed on requests, refunds, disputes and credits; a provider interface with a Stripe adapter (Checkout Sessions, refunds, customers, webhooks verified by signature) and a memory one for tests; webhooks handled once per event id; the methods offered for an amount and a payer; the operations for agents; and the screens (a request's card with Pay, the Payment Requests and Payments sections) in English and Portuguese. Started from the Sharadox library template.
