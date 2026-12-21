@@ -188,7 +188,7 @@ export interface PaymentOptions {
    * provider object, so a deployment ignores the events of another branch sharing the same provider account.
    */
   branch?: string;
-  /** The methods offered for an amount and a payer (`methodsFor` with `DEFAULT_PAYMENT_METHOD_OFFERS` unless told). */
+  /** The methods offered for an amount and a payer (`selectPaymentMethods` with `DEFAULT_PAYMENT_METHOD_OFFERS` unless told). */
   methods?: (amount: Money, payer: PayerKind) => OnlinePaymentMethod[];
   /** Reads a request's payer for a checkout (the application's Parties). */
   readPayer?: (transaction: Kysely<PaymentDatabase>, partyId: string) => Promise<Payer>;

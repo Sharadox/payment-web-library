@@ -4,7 +4,7 @@ The guide for any agent (or person) working in this repository. It is vendor-neu
 
 ## What it is for
 
-Payments for web applications: payment requests by percentage or amount, schedules, payments by method and refunds, behind a provider interface with a Stripe adapter.
+Payments for web applications: payment requests by percentage or amount, schedules, payments by method, allocations, refunds, disputes and credits, behind a provider interface with a Stripe adapter (cards, MB WAY, Multibanco, bank transfer) and signed, idempotent webhooks.
 
 ## Layout
 
