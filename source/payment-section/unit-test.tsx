@@ -127,7 +127,7 @@ test("Record Payment on a chosen request; a refusal takes it back", async () => 
     reference: "Transfer",
     paymentRequestId: "r1",
   });
-  expect(screen.getByText("That is more than the payment has or the request asks.")).toBeTruthy();
+  expect(screen.getAllByText("That is more than the payment has or the request asks.").length).toBeGreaterThan(0);
   expect(screen.queryByText("€1.00 · Cash")).toBeNull();
 });
 
@@ -156,4 +156,166 @@ test("Record Payment comes before the list, in a row of its own, never beside it
   expect(button.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(button.closest(".tools")).toBeTruthy();
   expect(button.closest(".action")).toBeNull();
+});
+
+const open = async () => act(async () => fireEvent.click(button("Record Payment")!));
+const submit = async () => act(async () => fireEvent.submit(screen.getByLabelText("Reference").closest("form")!));
+const optionsOf = async (label: string) => {
+  await act(async () => fireEvent.click(screen.getByRole("combobox", { name: label })));
+  const shown = screen.getAllByRole("option").map((option) => option.textContent);
+  await act(async () => fireEvent.click(screen.getByRole("combobox", { name: label })));
+  return shown;
+};
+/** A notification has its Dismiss button; a field's error doesn't. */
+const notified = (element: HTMLElement) => element.querySelector("button[aria-label=Dismiss]") !== null;
+const alerts = () =>
+  screen
+    .queryAllByRole("alert")
+    .filter((alert) => !notified(alert))
+    .map((alert) => alert.textContent);
+const toasts = () =>
+  [...screen.queryAllByRole("alert"), ...screen.queryAllByRole("status")]
+    .filter(notified)
+    .map((toast) => toast.textContent);
+
+test("Record Payment offers every method the library has, in English and Portuguese, cash first", async () => {
+  render(section({ payments: [], onRecord: vi.fn(async () => null) }));
+  await open();
+  expect(await optionsOf("Method")).toEqual(["Cash", "Card", "MB WAY", "Multibanco", "Bank Transfer", "Credit"]);
+  expect(screen.getByRole("combobox", { name: "Method" }).textContent).toBe("Cash");
+  cleanup();
+  render(section({ payments: [], locale: "pt", onRecord: vi.fn(async () => null) }));
+  await act(async () => fireEvent.click(button("Registar Pagamento")!));
+  expect(await optionsOf("Método")).toEqual([
+    "Numerário",
+    "Cartão",
+    "MB WAY",
+    "Multibanco",
+    "Transferência Bancária",
+    "Crédito",
+  ]);
+});
+
+test("Record Payment asks who pays, the default first, and offers only that payer's requests", async () => {
+  const onRecord = vi.fn(async () => null);
+  render(
+    section({
+      payments: [],
+      payers: [
+        { partyId: "a", name: "Ana Silva" },
+        { partyId: "b", name: "Bruno Costa" },
+      ],
+      defaultPayerPartyId: "b",
+      requests: [
+        { id: "r1", label: "2027-0001 · Ana Silva", payerPartyId: "a" },
+        { id: "r2", label: "2027-0002 · Bruno Costa", payerPartyId: "b" },
+        { id: "r3", label: "2027-0003" },
+      ],
+      onRecord,
+    }),
+  );
+  await open();
+  expect(screen.getByRole("combobox", { name: "Payer" }).textContent).toBe("Bruno Costa");
+  expect(await optionsOf("Payer")).toEqual(["Ana Silva", "Bruno Costa"]);
+  expect(await optionsOf("Request")).toEqual(["Oldest Open First", "2027-0002 · Bruno Costa", "2027-0003"]);
+  await act(async () => fireEvent.click(screen.getByRole("combobox", { name: "Payer" })));
+  await act(async () => fireEvent.click(screen.getByRole("option", { name: "Ana Silva" })));
+  expect(await optionsOf("Request")).toEqual(["Oldest Open First", "2027-0001 · Ana Silva", "2027-0003"]);
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "3.00" } });
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "Receipt 3" } });
+  await submit();
+  expect(onRecord).toHaveBeenCalledWith({
+    payerPartyId: "a",
+    amount: euros(300),
+    method: "cash",
+    reference: "Receipt 3",
+  });
+  // Without a default, the first payer.
+  cleanup();
+  render(section({ payments: [], payers: [{ partyId: "c", name: "Carla" }], onRecord }));
+  await open();
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "1.00" } });
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "Receipt 4" } });
+  await submit();
+  expect(onRecord).toHaveBeenLastCalledWith({
+    payerPartyId: "c",
+    amount: euros(100),
+    method: "cash",
+    reference: "Receipt 4",
+  });
+});
+
+test("an amount or reference that can't be sent keeps the form open with what was typed and the field's error", async () => {
+  const onRecord = vi.fn(async () => null);
+  render(section({ payments: [], onRecord }));
+  await open();
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "Receipt 5" } });
+  await submit();
+  expect(onRecord).not.toHaveBeenCalled();
+  expect(screen.getByText("Type an amount above zero.")).toBeTruthy();
+  expect((screen.getByLabelText("Reference") as HTMLInputElement).value).toBe("Receipt 5");
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "2.00" } });
+  expect(screen.queryByText("Type an amount above zero.")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "   " } });
+  await submit();
+  expect(onRecord).not.toHaveBeenCalled();
+  expect(screen.getByText("Type a reference, in up to 200 characters.")).toBeTruthy();
+  expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("2.00");
+});
+
+test.each([
+  ["reference-invalid", "Reference", "Type a reference, in up to 200 characters."],
+  ["method-invalid", "Method", "Choose a payment method."],
+  ["payment-request-paid", "Request", "Nothing is left to pay."],
+  ["payer-missing", "Payer", "The payer can't be found."],
+  ["Choose the request it pays.", undefined, "Choose the request it pays."],
+])(
+  "a refused record (%s) goes from the list, says so, and opens the form again as typed, the error in its place",
+  async (reason, field, words) => {
+    const onRecord = vi.fn(async () => ({ reason }));
+    render(section({ payments: [], payers: [{ partyId: "a", name: "Ana Silva" }], onRecord }));
+    await open();
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "7.00" } });
+    fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "Receipt 7" } });
+    await act(async () => fireEvent.click(screen.getByRole("combobox", { name: "Method" })));
+    await act(async () => fireEvent.click(screen.getByRole("option", { name: "Bank Transfer" })));
+    await submit();
+    expect(screen.queryByText("€7.00 · Bank Transfer")).toBeNull();
+    expect(toasts().some((text) => text?.includes(words))).toBe(true);
+    expect(toasts().some((text) => text?.includes("Payment recorded."))).toBe(false);
+    expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("7.00");
+    expect((screen.getByLabelText("Reference") as HTMLInputElement).value).toBe("Receipt 7");
+    expect(screen.getByRole("combobox", { name: "Method" }).textContent).toBe("Bank Transfer");
+    if (field === "Reference") {
+      expect(screen.getByLabelText("Reference").getAttribute("aria-invalid")).toBe("true");
+      expect(alerts()).toContain(words);
+    } else {
+      const alert = screen.getAllByRole("alert").find((one) => !notified(one) && one.textContent === words)!;
+      expect(alert).toBeTruthy();
+      if (field) expect(alert.previousElementSibling!.textContent).toContain(field);
+      else expect(alert.closest("form")).toBeTruthy();
+    }
+    // Typing again clears the error.
+    fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "Receipt 8" } });
+    expect(alerts().filter((text) => text === words)).toEqual([]);
+  },
+);
+
+test("a record that fails without an answer goes from the list and opens the form again as typed", async () => {
+  const onRecord = vi.fn(async () => {
+    throw new Error("offline");
+  });
+  render(section({ payments: [], onRecord }));
+  await open();
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "9.00" } });
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "Receipt 9" } });
+  await submit();
+  expect(screen.queryByText("€9.00 · Cash")).toBeNull();
+  expect((screen.getByLabelText("Reference") as HTMLInputElement).value).toBe("Receipt 9");
+  expect(alerts()).toContain("That didn't work. Please try again.");
+  // Cancel, then open again: a fresh form.
+  await act(async () => fireEvent.click(button("Cancel")!));
+  await open();
+  expect((screen.getByLabelText("Reference") as HTMLInputElement).value).toBe("");
+  expect(alerts()).not.toContain("That didn't work. Please try again.");
 });

@@ -61,6 +61,13 @@
   gap: 12px;
   width: 100%;
 }
+/* A refusal beside the field it is about (a choice), or at the form's end. */
+.error {
+  margin: 0;
+  color: $danger;
+  font-size: $label-size;
+  text-align: start;
+}
 .buttons {
   display: flex;
   flex-wrap: wrap;

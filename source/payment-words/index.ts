@@ -82,6 +82,7 @@ export const PAYMENT_WORDS = {
     payments: { en: "Payments", pt: "Pagamentos" },
     received: { en: "Received", pt: "Recebido" },
     method: { en: "Method", pt: "Método" },
+    payer: { en: "Payer", pt: "Pagador" },
     reference: { en: "Reference", pt: "Referência" },
     unallocated: { en: "Not Placed", pt: "Por Atribuir" },
     refunded: { en: "Refunded", pt: "Reembolsado" },

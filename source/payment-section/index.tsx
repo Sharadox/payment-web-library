@@ -14,7 +14,11 @@ import { useScreenAction } from "@sharadox/interface-web-library/screen-action";
 import { createMoney } from "@sharadox/money-web-library/money";
 import { MoneyField } from "@sharadox/money-web-library/money-field";
 import { formatMoney } from "@sharadox/money-web-library/money-format";
-import { REASON_MAXIMUM_LENGTH, REFERENCE_MAXIMUM_LENGTH } from "@sharadox/payment-web-library/payment";
+import {
+  PAYMENT_METHODS,
+  REASON_MAXIMUM_LENGTH,
+  REFERENCE_MAXIMUM_LENGTH,
+} from "@sharadox/payment-web-library/payment";
 import { REFUND_TONE } from "@sharadox/payment-web-library/payment-tone";
 import {
   explainPaymentRefusal,
@@ -25,13 +29,44 @@ import {
   say,
 } from "@sharadox/payment-web-library/payment-words";
 import styles from "./index.module.scss";
+import type { ScreenAnswer } from "@sharadox/interface-web-library/screen-action/type";
+import type { Money } from "@sharadox/money-web-library/money/type";
 import type { PaymentSectionProperties } from "@sharadox/payment-web-library/payment-section/type";
 import type { Payment, PaymentMethod } from "@sharadox/payment-web-library/payment/type";
 
 type Shown = Omit<PaymentSectionProperties, "payments"> & { payments: readonly Payment[] | undefined };
 
 const OLDEST_FIRST = "";
-const DEFAULT_RECORD_METHODS: readonly PaymentMethod[] = ["cash", "bank-transfer", "credit"];
+/** Every method, cash first: what staff record by hand most. */
+const DEFAULT_RECORD_METHODS: readonly PaymentMethod[] = [
+  "cash",
+  ...PAYMENT_METHODS.filter((method) => method !== "cash"),
+];
+
+/** Where Record Payment shows a refusal: beside its field, or at the form's end. */
+type RecordField = "amount" | "method" | "reference" | "request" | "payer" | "form";
+
+/** The field each refusal of `payment-record` is about; any other shows at the form's end. */
+const REFUSAL_FIELDS: Readonly<Record<string, RecordField>> = {
+  "amount-invalid": "amount",
+  "allocation-too-large": "amount",
+  "reference-invalid": "reference",
+  "method-invalid": "method",
+  "method-unavailable": "method",
+  "payment-request-missing": "request",
+  "payment-request-canceled": "request",
+  "payment-request-not-sent": "request",
+  "payment-request-paid": "request",
+  "payer-missing": "payer",
+};
+
+/** What was typed into Record Payment, kept to open the form again as it was when the server refuses. */
+interface RecordDraft {
+  amount: Money;
+  method: PaymentMethod;
+  reference: string;
+  request: string;
+}
 
 /** What a payment brought, net of refunds, can still be refunded. */
 const refundable = (payment: Payment) => payment.amount.amount - payment.refunded.amount;
@@ -55,10 +90,33 @@ function SectionView(properties: Shown) {
   const recorded = useRef(0);
   const requestWords = (id: string) => requests.find((request) => request.id === id)?.label ?? id;
   const methods = properties.recordMethods ?? DEFAULT_RECORD_METHODS;
+  const { payers } = properties;
+  const firstPayer = properties.defaultPayerPartyId ?? payers?.[0]?.partyId;
+  const [payer, setPayer] = useState(firstPayer);
+  const [draft, setDraft] = useState<RecordDraft | null>(null);
+  const [recordError, setRecordError] = useState<{ field: RecordField; message: string } | null>(null);
+  const errorOf = (field: RecordField) => (recordError?.field === field ? recordError.message : null);
+  const errorLine = (field: RecordField) =>
+    recordError?.field === field && (
+      <p className={styles.error} role="alert">
+        {recordError.message}
+      </p>
+    );
+  const forget = () => setRecordError(null);
+  const offered = requests.filter(
+    (request) => payers === undefined || request.payerPartyId === undefined || request.payerPartyId === payer,
+  );
+  const begin = () => {
+    setDraft(null);
+    setRecordError(null);
+    setPayer(firstPayer);
+    setRecording(true);
+  };
 
   const record = (
     <form
       className={styles.form}
+      onChange={forget}
       onSubmit={async (event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -66,11 +124,22 @@ function SectionView(properties: Shown) {
         const method = String(data.get("method")) as PaymentMethod;
         const reference = String(data.get("reference")).trim();
         const placed = String(data.get("request") ?? OLDEST_FIRST);
+        // What can't be sent never leaves the form: it stays open as typed, the error on its field.
+        if (!(amount.amount > 0)) {
+          setRecordError({ field: "amount", message: say(PAYMENT_WORDS.refusal["amount-invalid"], locale) });
+          return;
+        }
+        if (reference === "" || reference.length > REFERENCE_MAXIMUM_LENGTH) {
+          setRecordError({ field: "reference", message: say(PAYMENT_WORDS.refusal["reference-invalid"], locale) });
+          return;
+        }
+        const chosen = payer;
+        setRecordError(null);
         setRecording(false);
         recorded.current += 1;
         const shown: Payment = {
           id: `recording-${recorded.current}`,
-          payerPartyId: "",
+          payerPartyId: chosen ?? "",
           amount,
           receivedAt: new Date(),
           method,
@@ -81,46 +150,90 @@ function SectionView(properties: Shown) {
           refunds: [],
           disputes: [],
         };
-        await list.add(shown, () =>
+        const answered: { answer?: ScreenAnswer } = {};
+        const kept = await list.add(shown, () =>
           run(
-            () =>
-              onRecord!({ amount, method, reference, ...(placed !== OLDEST_FIRST && { paymentRequestId: placed }) }),
+            async () =>
+              (answered.answer = await onRecord!({
+                ...(chosen !== undefined && { payerPartyId: chosen }),
+                amount,
+                method,
+                reference,
+                ...(placed !== OLDEST_FIRST && { paymentRequestId: placed }),
+              })),
             say(PAYMENT_WORDS.payment.recorded, locale),
           ),
         );
+        if (kept) return;
+        // Refused (or failed): the row went with a notification; the form opens again as typed, the error in place.
+        const { answer } = answered;
+        setDraft({ amount, method, reference, request: placed });
+        setPayer(chosen);
+        setRecordError(
+          answer
+            ? { field: REFUSAL_FIELDS[answer.reason] ?? "form", message: words.explain(answer) }
+            : { field: "form", message: words.failed },
+        );
+        setRecording(true);
       }}
     >
+      {payers && (
+        <>
+          <Select
+            label={say(PAYMENT_WORDS.payment.payer, locale)}
+            options={payers.map(({ partyId, name }) => ({ value: partyId, label: name }))}
+            value={payer}
+            onChange={(value) => {
+              setPayer(value);
+              forget();
+            }}
+          />
+          {errorLine("payer")}
+        </>
+      )}
       <MoneyField
         label={say(PAYMENT_WORDS.request.amount, locale)}
         name="amount"
         currency={currency}
         locale={tag}
+        {...(draft && { defaultValue: draft.amount })}
         invalidError={say(PAYMENT_WORDS.common.invalidAmount, locale)}
+        error={errorOf("amount")}
         required
       />
       <Select
         label={say(PAYMENT_WORDS.payment.method, locale)}
         name="method"
         options={methods.map((method) => ({ value: method, label: methodWords(method, locale) }))}
-        defaultValue={methods[0]}
+        defaultValue={draft?.method ?? methods[0]}
+        onChange={forget}
       />
+      {errorLine("method")}
       <TextField
         label={say(PAYMENT_WORDS.payment.reference, locale)}
         name="reference"
+        defaultValue={draft?.reference}
+        error={errorOf("reference")}
         required
         maxLength={REFERENCE_MAXIMUM_LENGTH}
       />
-      {requests.length > 0 && (
-        <Select
-          label={say(PAYMENT_WORDS.payment.request, locale)}
-          name="request"
-          options={[
-            { value: OLDEST_FIRST, label: say(PAYMENT_WORDS.payment.oldestFirst, locale) },
-            ...requests.map(({ id, label }) => ({ value: id, label })),
-          ]}
-          defaultValue={OLDEST_FIRST}
-        />
+      {offered.length > 0 && (
+        <>
+          <Select
+            key={payer}
+            label={say(PAYMENT_WORDS.payment.request, locale)}
+            name="request"
+            options={[
+              { value: OLDEST_FIRST, label: say(PAYMENT_WORDS.payment.oldestFirst, locale) },
+              ...offered.map(({ id, label }) => ({ value: id, label })),
+            ]}
+            defaultValue={offered.some((request) => request.id === draft?.request) ? draft!.request : OLDEST_FIRST}
+            onChange={forget}
+          />
+          {errorLine("request")}
+        </>
       )}
+      {errorLine("form")}
       <div className={styles.buttons}>
         <Button type="button" look="plain" onClick={() => setRecording(false)}>
           {say(PAYMENT_WORDS.common.cancel, locale)}
@@ -133,12 +246,7 @@ function SectionView(properties: Shown) {
   );
 
   const add = onRecord && (
-    <Button
-      look="secondary"
-      icon="plus"
-      disabled={payments === undefined || recording}
-      onClick={() => setRecording(true)}
-    >
+    <Button look="secondary" icon="plus" disabled={payments === undefined || recording} onClick={begin}>
       {say(PAYMENT_WORDS.payment.record, locale)}
     </Button>
   );
@@ -266,14 +374,18 @@ function LoadedSection({ payments, ...properties }: PaymentSectionProperties) {
 }
 
 /**
- * The Payments section (staff): Record Payment first (amount, method, reference, and the request to place it on or
- * the oldest open ones first), then each payment with its amount, method, day, reference, where it is placed, what is
+ * The Payments section (staff): Record Payment first (the payer, when `payers` are given, the default first; amount;
+ * method, every one unless `recordMethods` says otherwise; reference; and the request to place it on, the payer's own,
+ * or the oldest open ones first), then each payment with its amount, method, day, reference, where it is placed, what is
  * not placed yet, its refunds and disputes, and Refund (an amount, the rest by default, and a reason) while anything
  * is left to refund. A recorded payment shows at once with a loader, taken back if the server refuses; every result
- * shows a notification. While the payments are on their way, the card shows with a skeleton and Record disabled.
+ * shows a notification. An amount or reference that can't be sent keeps the form open with its error; after a refusal
+ * the form opens again as typed, the refusal beside its field or at the form's end. While the payments are on their way, the card shows with a skeleton and Record disabled.
  *
  * @example
  * <PaymentSection locale="pt" currency="EUR" payments={list(payer)} requests={open} onRecord={record} onRefund={refund} />
+ * <PaymentSection locale="en" currency="EUR" payments={payments} payers={[{ partyId, name: "Ana Silva" }]}
+ *   defaultPayerPartyId={partyId} requests={[{ id, label: "2027-0001", payerPartyId: partyId }]} onRecord={record} />
  */
 export function PaymentSection(properties: PaymentSectionProperties) {
   return (
