@@ -148,3 +148,12 @@ test("Refund asks an amount (the rest by default) and a reason", async () => {
     ),
   );
 });
+
+test("Record Payment comes before the list, in a row of its own, never beside it", async () => {
+  await act(async () => render(section({ onRecord: vi.fn(async () => null) })));
+  const button = screen.getByRole("button", { name: "Record Payment" });
+  const list = screen.getByRole("list");
+  expect(button.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(button.closest(".tools")).toBeTruthy();
+  expect(button.closest(".action")).toBeNull();
+});

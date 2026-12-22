@@ -144,7 +144,8 @@ function SectionView(properties: Shown) {
   );
   const close = () => setRefunding(null);
   return (
-    <Card title={say(PAYMENT_WORDS.payment.payments, locale)} action={add}>
+    <Card title={say(PAYMENT_WORDS.payment.payments, locale)}>
+      {add && <div className={styles.tools}>{add}</div>}
       {recording && record}
       {payments === undefined ? (
         <SkeletonValue width="24ch" label={say(PAYMENT_WORDS.common.loading, locale)} />
