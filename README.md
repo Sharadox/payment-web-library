@@ -203,7 +203,13 @@ crash. Each runs in the caller's transaction when given one.
   `REFUND_TONE`.
 - **`payment-request-card`** `<PaymentRequestCard locale request methods? onPay? navigate? onSend? onCancel? title? />`.
 - **`payment-request-section`** `<PaymentRequestSection locale currency today requests … onCreate? />`.
-- **`payment-section`** `<PaymentSection locale currency payments requests? recordMethods? onRecord? onRefund? />`.
+- **`payment-section`** `<PaymentSection locale currency payments requests? payers? defaultPayerPartyId? recordMethods? onRecord? onRefund? />`.
+  Record Payment asks, when `payers` (`{ partyId, name }[]`) are given, who paid (`defaultPayerPartyId`, else the first)
+  and sends `payerPartyId` in `onRecord`'s record; it then offers only the chosen payer's `requests` (each may carry its
+  `payerPartyId`) and those without one. It offers every method (`PAYMENT_METHODS`, cash first) unless
+  `recordMethods` says otherwise. An amount or reference that can't be sent keeps the form open with its error; a
+  refused record goes from the list with an error notification, and the form opens again as typed, the refusal beside
+  its field (amount, method, reference, request, payer) or at the form's end.
 - **`payment-refusal`** `PaymentRefusal`, `isPaymentRefusal`; **`payment`** the constants and types.
 
 ## Events
@@ -218,7 +224,8 @@ doesn't reopen a request by itself: staff decide (refund, or record the money ag
 
 Checkout Sessions with `allowed_payment_method_types` (API `2026-12-16`): card, `mb_way`, `multibanco` and
 `customer_balance` (an EU bank transfer to the customer's virtual IBAN); each method must be turned on in the Stripe
-Dashboard. Every session carries the checkout, request and branch in its metadata; every call an idempotency key
+Dashboard. Adaptive Pricing is turned off in every session (`adaptive_pricing: { enabled: false }`), so the payer
+pays in the request's currency (euros), never a converted amount. Every session carries the checkout, request and branch in its metadata; every call an idempotency key
 (`checkout-<id>`, `refund-<id>`, `customer-<party id>`). The webhook reads `checkout.session.completed`,
 `.async_payment_succeeded`, `.async_payment_failed`, `.expired`, `payment_intent.succeeded`, `.processing`,
 `.payment_failed`, `charge.refunded`, `refund.updated`, `refund.failed`, `charge.dispute.created` and `.closed`; any

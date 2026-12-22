@@ -89,7 +89,8 @@ type Metadata = Record<string, string> | null | undefined;
 const branchOf = (metadata: Metadata) => metadata?.branch || undefined;
 
 /**
- * The Stripe provider: Checkout Sessions (cards, MB WAY, Multibanco and SEPA bank transfers to a virtual IBAN),
+ * The Stripe provider: Checkout Sessions (cards, MB WAY, Multibanco and SEPA bank transfers to a virtual IBAN; in the
+ * request's currency only, with Adaptive Pricing off),
  * refunds, customers, and webhooks verified by their `Stripe-Signature` (the official `stripe` package's
  * `constructEventAsync`) and read into this library's changes:
  *
@@ -249,6 +250,8 @@ export function createStripePaymentProvider({
             },
           ],
           allowed_payment_method_types: input.methods.map((method) => STRIPE_METHOD_TYPES[method]),
+          // No Adaptive Pricing: the payer pays the request's amount in its currency, never a conversion.
+          adaptive_pricing: { enabled: false },
           ...(bankTransfer && {
             payment_method_options: {
               customer_balance: {

@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.5
+
+Stripe Checkout no longer offers a currency conversion (Adaptive Pricing off): payers pay in euros. Record Payment asks who paid (new payers and defaultPayerPartyId properties, sent as payerPartyId), offers every payment method, keeps what was typed when something can't be sent, and opens again as typed with the error in place when the server refuses.
+
 ## 0.1.4
 
 interface-web-library 0.5.3: one copy.

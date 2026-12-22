@@ -92,7 +92,7 @@ const session = (fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
-test("creates a Checkout Session with the methods, our ids, the branch and an idempotency key", async () => {
+test("creates a Checkout Session with the methods, our ids, the branch, the request's currency only and an idempotency key", async () => {
   const { provider, calls } = providerWith(() =>
     session({ url: "https://checkout.stripe.com/c/pay/cs_test_1", status: "open", payment_status: "unpaid" }),
   );
@@ -136,6 +136,8 @@ test("creates a Checkout Session with the methods, our ids, the branch and an id
     "allowed_payment_method_types[0]": "card",
     "allowed_payment_method_types[1]": "mb_way",
     "allowed_payment_method_types[2]": "multibanco",
+    // No Adaptive Pricing: the payer pays in the request's currency, never converted.
+    "adaptive_pricing[enabled]": "false",
     customer_email: "ana@example.com",
     locale: "pt",
     success_url: "https://platform.test/pt/payment-request/request-1?paid",
