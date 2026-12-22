@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.4
+
+interface-web-library 0.5.3: one copy.
+
 ## 0.1.3
 
 isPaymentSignatureError recognizes the error by its name, so another bundled copy's PaymentSignatureError (Next.js bundles pages and routes apart) is recognized too.
