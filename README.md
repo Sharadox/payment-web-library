@@ -191,7 +191,7 @@ crash. Each runs in the caller's transaction when given one.
 - **`payment-webhook-route`** `createPaymentWebhookRoute({ database, options })` → `(request) => Response` (200, 400 for
   a bad signature, 503 to be sent again).
 - **`provider-event-sweep`** `sweepProviderEvents(database, { now, days? })` (a daily job; `PROVIDER_EVENT_KEPT_DAYS` 90).
-- **`payment-signature-error`** `PaymentSignatureError`, `isPaymentSignatureError`.
+- **`payment-signature-error`** `PaymentSignatureError`, `isPaymentSignatureError` (by the error's `name`, so another bundled copy's class is recognized too).
 
 ### Operations, words and screens
 

@@ -13,11 +13,15 @@ export class PaymentSignatureError extends Error {
 }
 
 /**
- * Whether something thrown is a `PaymentSignatureError`.
+ * Whether something thrown is a `PaymentSignatureError`: any Error-like object (a `message` string) named
+ * `PaymentSignatureError`, so it also recognizes another bundled copy's class (Next.js bundles pages and routes
+ * apart, and `instanceof` fails across copies).
  *
  * @example
  * if (isPaymentSignatureError(error)) return new Response(null, { status: 400 });
  */
 export function isPaymentSignatureError(error: unknown): error is PaymentSignatureError {
-  return error instanceof PaymentSignatureError;
+  if (typeof error !== "object" || error === null) return false;
+  const { name, message } = error as { name?: unknown; message?: unknown };
+  return name === "PaymentSignatureError" && typeof message === "string";
 }
