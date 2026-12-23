@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.7
+
+Uses interface-web-library 0.5.4-development.56 (and money-web-library 0.1.4-development.17, file-web-library 0.1.7-development.25 where it uses them), so the platform installs one copy of each.
+
 ## 0.1.6
 
 PaymentRequestCard accepts no request: its pending look (skeletons, no actions), for a caller's own fallback.
