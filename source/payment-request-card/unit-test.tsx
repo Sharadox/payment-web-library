@@ -46,6 +46,17 @@ test("while on its way, the card with skeletons and no actions", () => {
   expect(button("Card")).toBeNull();
 });
 
+test("without a request yet (a caller's fallback), its pending look: skeletons, no actions, no promise", () => {
+  render(
+    <ToastProvider label="Communications" dismissLabel="Dismiss">
+      <PaymentRequestCard locale="en" onPay={vi.fn()} onSend={vi.fn()} onCancel={vi.fn()} />
+    </ToastProvider>,
+  );
+  expect(screen.getByRole("heading", { name: "Payment Request" })).toBeTruthy();
+  expect(screen.getAllByRole("status", { name: "Loading…" }).length).toBeGreaterThan(0);
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
 test("shows the amount, its share, what is paid and owed, the day and the gate", async () => {
   await act(async () => render(card({ request: Promise.resolve(asked("sent")), title: "Deposit · Job 1024" })));
   expect(screen.getByRole("heading", { name: "Deposit · Job 1024" })).toBeTruthy();

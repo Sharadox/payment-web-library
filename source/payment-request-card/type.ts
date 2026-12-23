@@ -4,8 +4,11 @@ import type { OnlinePaymentMethod, PaymentRequest } from "@sharadox/payment-web-
 
 export interface PaymentRequestCardProperties {
   locale: PaymentLocale;
-  /** The request, or its promise (the card shows at once, its values streaming in). */
-  request: Promise<PaymentRequest> | PaymentRequest;
+  /**
+   * The request, or its promise (the card shows at once, its values streaming in). Absent, the card has its pending
+   * look (skeletons, no actions): what a caller's `Suspense` fallback draws, with no promise that never settles.
+   */
+  request?: Promise<PaymentRequest> | PaymentRequest;
   /** Its title, in Title Case ("Deposit · Job 1024"); "Payment Request <number>" unless told. */
   title?: string;
   /** The methods offered for what is owed (the client's page), or their promise: Pay shows for each when given. */

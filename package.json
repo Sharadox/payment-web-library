@@ -1,6 +1,6 @@
 {
   "name": "@sharadox/payment-web-library",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Payments for web applications: payment requests by percentage or amount, schedules, payments by method, allocations, refunds, disputes and credits, behind a provider interface with a Stripe adapter (cards, MB WAY, Multibanco, bank transfer) and signed, idempotent webhooks.",
   "private": false,
   "license": "SEE LICENSE IN LICENSE.md",
