@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.9
+
+Uses the newest development builds (web-library 0.12.1-development.75, interface-web-library 0.5.5-development.59 and the libraries below them), so the Luis Pires Decor sites install one copy of each.
+
 ## 0.1.8
 
 A refund never reopens a payment request: its state follows what was paid toward it, refunds aside, so the gates its payment opened stay open; the request carries `refunded` and its card shows "Refunded · €20.00" beside "Paid" (no Pay button). Refunds no longer announce payment-request-reopened.
