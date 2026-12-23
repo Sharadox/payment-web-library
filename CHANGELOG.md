@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.10
+
+A payment request's Cancel Request dialog fits a phone: its buttons wrap instead of reaching past the dialog's width. Uses interface-web-library 0.5.7-development.66 and money-web-library 0.1.6-development.24.
+
 ## 0.1.9
 
 Uses the newest development builds (web-library 0.12.1-development.75, interface-web-library 0.5.5-development.59 and the libraries below them), so the Luis Pires Decor sites install one copy of each.

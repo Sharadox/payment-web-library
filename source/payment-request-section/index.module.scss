@@ -17,7 +17,13 @@
 }
 .buttons {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  // Too narrow for them side by side (a dialog on a phone), each takes its own line, a long name wrapping inside.
+  > * {
+    max-width: 100%;
+    white-space: normal;
+  }
 }
