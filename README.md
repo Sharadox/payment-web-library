@@ -201,7 +201,8 @@ crash. Each runs in the caller's transaction when given one.
 - **`payment-words`** `PAYMENT_WORDS`, `say`, `explainPaymentRefusal`, `stateWords`, `methodWords`,
   `refundStateWords`, `formatDay`, `dateFieldWords`, `PAYMENT_LOCALE_TAGS`; **`payment-tone`** `PAYMENT_REQUEST_TONE`,
   `REFUND_TONE`.
-- **`payment-request-card`** `<PaymentRequestCard locale request methods? onPay? navigate? onSend? onCancel? title? />`.
+- **`payment-request-card`** `<PaymentRequestCard locale request? methods? onPay? navigate? onSend? onCancel? title? />`.
+  Without `request`, its pending look (skeletons, no actions), for a caller's own `Suspense` fallback.
 - **`payment-request-section`** `<PaymentRequestSection locale currency today requests … onCreate? />`.
 - **`payment-section`** `<PaymentSection locale currency payments requests? payers? defaultPayerPartyId? recordMethods? onRecord? onRefund? />`.
   Record Payment asks, when `payers` (`{ partyId, name }[]`) are given, who paid (`defaultPayerPartyId`, else the first)

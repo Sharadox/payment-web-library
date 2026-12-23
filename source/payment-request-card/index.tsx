@@ -233,12 +233,14 @@ function LoadedCard({ request, ...properties }: PaymentRequestCardProperties) {
  * a Pay button per method offered (the first the main one), which opens the provider's page; for staff, Mark Sent and
  * Cancel Request (with a reason, only while nothing is paid), shown when their handlers are given. A change shows at
  * once with a loader and goes back if the server refuses; every result shows a notification. While the request is on
- * its way, the card shows with skeletons and no actions.
+ * its way, the card shows with skeletons and no actions; without a request at all (a caller's own fallback), the same.
  *
  * @example
  * <PaymentRequestCard locale="pt" request={read(id)} methods={methods(id)} onPay={(method) => pay(id, method)} />
+ * <Suspense fallback={<PaymentRequestCard locale="pt" />}>…</Suspense>
  */
 export function PaymentRequestCard(properties: PaymentRequestCardProperties) {
+  if (properties.request === undefined) return <CardView {...properties} request={undefined} methods={undefined} />;
   return (
     <Suspense fallback={<CardView {...properties} request={undefined} methods={undefined} />}>
       <LoadedCard {...properties} />
