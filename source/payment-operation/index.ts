@@ -56,6 +56,7 @@ const paymentRequest = z.object({
   gates: z.array(gate),
   state: z.enum(PAYMENT_REQUEST_STATES),
   paid: money,
+  refunded: money,
   owed: money,
   inProgress: z.boolean(),
   fileId: id.nullable(),
@@ -319,7 +320,7 @@ export function createPaymentOperations(options: PaymentOptions) {
       name: "payment-refund",
       way: "delete",
       description:
-        "Refunds part or all of a payment with a reason: through the provider for a payment made through it (pending until it confirms), at once for one recorded by hand. The requests it covered are owed again.",
+        "Refunds part or all of a payment with a reason: through the provider for a payment made through it (pending until it confirms), at once for one recorded by hand. The requests it covered stay paid (their refunded amount grows); a refund never reopens one.",
       input: z.object({ paymentId: id, amount: money, reason }),
       output: refund,
       run: (database, input) => refundPayment(database, input, options),

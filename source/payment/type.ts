@@ -24,8 +24,8 @@ export type PayerKind = "consumer" | "business";
 export type PaymentGate = "start" | "delivery";
 
 /**
- * Where a payment request is, from its facts and money: `canceled`, `paid` (what it holds, net of refunds, reaches its
- * amount), `partly-paid`, `overdue` (sent, unpaid, its due date before today in the company's time zone), `sent`, or
+ * Where a payment request is, from its facts and money: `canceled`, `paid` (what was paid toward it reaches its amount;
+ * a refund never reopens it), `partly-paid`, `overdue` (sent, unpaid, its due date before today in the company's time zone), `sent`, or
  * `draft`.
  */
 export type PaymentRequestState = "draft" | "sent" | "overdue" | "partly-paid" | "paid" | "canceled";
@@ -48,9 +48,11 @@ export interface PaymentRequest {
   scheduleStepId: string | null;
   gates: PaymentGate[];
   state: PaymentRequestState;
-  /** What its allocations hold, net of the refunds given back from them. */
+  /** What was paid toward it: its allocations, before any refund. */
   paid: Money;
-  /** The amount minus what it holds (zero once paid, and once canceled). */
+  /** What refunds (not failed) gave back of what was paid toward it; a refund never reopens the request. */
+  refunded: Money;
+  /** The amount minus what was paid toward it (zero once paid, and once canceled). */
   owed: Money;
   /** A checkout completed but not yet paid (a Multibanco voucher, a bank transfer on its way): "Payment in Progress". */
   inProgress: boolean;

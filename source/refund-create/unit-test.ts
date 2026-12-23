@@ -30,7 +30,7 @@ const request = (cents: number) =>
     TEST_PAYMENT_OPTIONS,
   );
 
-test("a refund of cash is given back first from what is unallocated, then from the latest request", async () => {
+test("a refund of cash is given back first from what is unallocated, then from the latest request, which stays paid", async () => {
   const onEvent = vi.fn<(event: PaymentEvent) => Promise<void>>(async () => {});
   const [first, second] = [await request(5_000), await request(5_000)];
   const payment = await recordPayment(
@@ -56,11 +56,7 @@ test("a refund of cash is given back first from what is unallocated, then from t
     state: "succeeded",
     stripeRefundId: null,
   });
-  expect(onEvent.mock.calls.map(([event]) => event!.name)).toEqual([
-    "refund-created",
-    "payment-request-reopened",
-    "refund-succeeded",
-  ]);
+  expect(onEvent.mock.calls.map(([event]) => event!.name)).toEqual(["refund-created", "refund-succeeded"]);
   const read = await readPayment(memory.database, { paymentId: payment.id }, TEST_PAYMENT_OPTIONS);
   expect([read!.refunded, read!.unallocated, read!.allocations.map(({ refunded }) => refunded)]).toEqual([
     euros(3_000),
@@ -70,8 +66,11 @@ test("a refund of cash is given back first from what is unallocated, then from t
   expect(
     await readPaymentRequest(memory.database, { paymentRequestId: second.id }, TEST_PAYMENT_OPTIONS),
   ).toMatchObject({
-    state: "partly-paid",
-    owed: euros(2_000),
+    // A refund never reopens a request: it stays paid, showing what was given back.
+    state: "paid",
+    paid: euros(5_000),
+    refunded: euros(2_000),
+    owed: euros(0),
   });
   // What is left to give back: €80.00.
   await expect(
@@ -88,8 +87,9 @@ test("a refund of cash is given back first from what is unallocated, then from t
   );
   expect(await readPaymentRequest(memory.database, { paymentRequestId: first.id }, TEST_PAYMENT_OPTIONS)).toMatchObject(
     {
-      state: "draft",
-      owed: euros(5_000),
+      state: "paid",
+      refunded: euros(5_000),
+      owed: euros(0),
     },
   );
 });

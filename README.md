@@ -113,10 +113,12 @@ export const POST = createPaymentWebhookRoute({ database, options }); // src/app
 ## States
 
 A request is `draft` until sent; then `sent`, `overdue` (past its due day in the company's time zone while owing),
-`partly-paid`, or `paid` once its allocations, net of refunds, reach its amount; `canceled` (with a reason) only while
+`partly-paid`, or `paid` once its allocations (what was paid toward it, refunds aside) reach its amount; `canceled` (with a reason) only while
 nothing is on it. A payment brings an amount by a method and is placed on requests (allocations); what isn't placed
 is its credit, placed later or refunded. A refund gives back the unplaced money first, then the latest allocations,
-so the requests they covered are owed again; through the provider it is `pending` until the provider confirms
+and the requests they covered stay paid: a refund never reopens a request nor closes again a gate its payment
+opened; the request's `refunded` shows what was given back (the card shows "Refunded · €20.00" beside "Paid", and no
+Pay button). Through the provider a refund is `pending` until the provider confirms
 (`succeeded` or `failed`). A checkout is `open`, `in-progress` (a Multibanco voucher or a transfer on its way),
 `paid`, `failed` or `expired`.
 
@@ -216,7 +218,7 @@ crash. Each runs in the caller's transaction when given one.
 ## Events
 
 `onEvent` receives ids only: `payment-request-created`, `-updated`, `-sent`, `-canceled`, `-paid` (its allocations,
-net of refunds, reached its amount), `-reopened` (a refund made it owed again), `payment-recorded` (by hand),
+refunds aside, reached its amount), `-reopened` (its amount was raised above what was paid; never a refund), `payment-recorded` (by hand),
 `payment-allocated`, `refund-created`, `-succeeded`, `-failed`, `dispute-created`, `-won`, `-lost`,
 `checkout-created`, `-completed` (the money arrived through the provider), `-expired`, `-failed`. A lost dispute
 doesn't reopen a request by itself: staff decide (refund, or record the money again).

@@ -96,7 +96,14 @@ function CardView(properties: Shown) {
     <Card title={title ?? `${say(PAYMENT_WORDS.request.request, locale)} ${request?.number ?? ""}`.trim()}>
       <div className={styles.request} aria-busy={pending || request === undefined || undefined}>
         {request ? (
-          <StatusBadge tone={PAYMENT_REQUEST_TONE[state!]}>{stateWords(state!, locale)}</StatusBadge>
+          <div className={styles.actions}>
+            <StatusBadge tone={PAYMENT_REQUEST_TONE[state!]}>{stateWords(state!, locale)}</StatusBadge>
+            {request.refunded.amount > 0 && (
+              <StatusBadge tone="neutral">
+                {`${say(PAYMENT_WORDS.request.refunded, locale)} · ${formatMoney(request.refunded, tag)}`}
+              </StatusBadge>
+            )}
+          </div>
         ) : (
           <SkeletonValue width="10ch" label={say(PAYMENT_WORDS.common.loading, locale)} />
         )}
@@ -117,6 +124,12 @@ function CardView(properties: Shown) {
             <dt>{say(PAYMENT_WORDS.request.paid, locale)}</dt>
             <dd>{request ? formatMoney(request.paid, tag) : <SkeletonValue width="10ch" />}</dd>
           </div>
+          {request && request.refunded.amount > 0 && (
+            <div>
+              <dt>{say(PAYMENT_WORDS.request.refunded, locale)}</dt>
+              <dd>{formatMoney(request.refunded, tag)}</dd>
+            </div>
+          )}
           <div>
             <dt>{say(PAYMENT_WORDS.request.owed, locale)}</dt>
             <dd>{request ? formatMoney(request.owed, tag) : <SkeletonValue width="10ch" />}</dd>

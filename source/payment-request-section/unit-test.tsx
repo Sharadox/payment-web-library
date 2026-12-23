@@ -21,6 +21,7 @@ const asked = (id: string, extra: Partial<PaymentRequest> = {}): PaymentRequest 
   gates: [],
   state: "sent",
   paid: euros(0),
+  refunded: euros(0),
   owed: euros(10_000),
   inProgress: false,
   fileId: null,

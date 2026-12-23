@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.8
+
+A refund never reopens a payment request: its state follows what was paid toward it, refunds aside, so the gates its payment opened stay open; the request carries `refunded` and its card shows "Refunded · €20.00" beside "Paid" (no Pay button). Refunds no longer announce payment-request-reopened.
+
 ## 0.1.7
 
 Uses interface-web-library 0.5.4-development.56 (and money-web-library 0.1.4-development.17, file-web-library 0.1.7-development.25 where it uses them), so the platform installs one copy of each.

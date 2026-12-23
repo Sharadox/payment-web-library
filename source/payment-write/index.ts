@@ -2,7 +2,7 @@ import { sql, type Kysely } from "kysely";
 import { databaseErrorCode } from "@sharadox/database-web-library/database-error-code";
 import { zonedParts } from "@sharadox/time-web-library/zoned-time";
 import { PaymentRefusal } from "@sharadox/payment-web-library/payment-refusal";
-import { HELD } from "@sharadox/payment-web-library/payment-request-query";
+import { ALLOCATED } from "@sharadox/payment-web-library/payment-request-query";
 import type { PaymentDatabase } from "@sharadox/payment-web-library/payment-database/type";
 import type { PaymentRefusalReason } from "@sharadox/payment-web-library/payment-refusal/type";
 import type { Money, PaymentEvent, PaymentOptions } from "@sharadox/payment-web-library/payment/type";
@@ -73,14 +73,14 @@ export async function announce(
   await options.onEvent?.(event, transaction);
 }
 
-/** Which of the requests are paid (they hold their amount). */
+/** Which of the requests are paid (what was paid toward them, refunds aside, reaches their amount). */
 async function paidRequests(transaction: Kysely<PaymentDatabase>, ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const rows = await transaction
     .selectFrom("payment_request")
     .select("id")
     .where("id", "in", ids)
-    .where(sql<boolean>`${HELD} >= payment_request.amount`)
+    .where(sql<boolean>`${ALLOCATED} >= payment_request.amount`)
     .execute();
   return new Set(rows.map(({ id }) => id));
 }
