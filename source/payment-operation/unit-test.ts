@@ -107,6 +107,7 @@ test("an agent schedules, sends, pays, records, places and refunds through the o
   const refund = await call("payment-refund", { paymentId: cash.id, amount: euros(4_735), reason: "Overpaid." });
   expect(refund.state).toBe("succeeded");
   expect((await call("payment-read", { paymentId: cash.id })).refunded).toEqual(euros(4_735));
+  expect(await call("payment-request-read", { paymentRequestId: extra.id })).toMatchObject({ refunded: euros(0) });
   expect((await call("payment-list", { payerPartyId: PAYER })).items).toHaveLength(2);
   expect((await call("payment-request-list", { payerPartyId: PAYER, state: "paid" })).items).toHaveLength(3);
   const other = await call("payment-request-create", {

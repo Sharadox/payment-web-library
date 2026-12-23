@@ -200,7 +200,7 @@ test("money for a canceled request stays unallocated", async () => {
   expect([payment!.allocations, payment!.unallocated]).toEqual([[], euros(1_000)]);
 });
 
-test("a refund through the provider is pending until its event; a failed one pays the request again", async () => {
+test("a refund through the provider is pending until its event; the request stays paid whatever it becomes", async () => {
   const { request: asked, sessionId } = await checkout(5_000);
   await handle(await provider.pay(sessionId));
   const [payment] = (await listPayments(memory.database, { paymentRequestId: asked.id }, options)).items;
@@ -220,8 +220,8 @@ test("a refund through the provider is pending until its event; a failed one pay
     paymentIntentId: (payment!.source as { paymentIntentId: string }).paymentIntentId,
     branch: "development",
   });
-  expect(names()).toEqual(["refund-created", "payment-request-reopened"]);
-  expect(await request(asked.id)).toMatchObject({ state: "partly-paid", owed: euros(2_000) });
+  expect(names()).toEqual(["refund-created"]);
+  expect(await request(asked.id)).toMatchObject({ state: "paid", refunded: euros(2_000), owed: euros(0) });
   const intent = (payment!.source as { paymentIntentId: string }).paymentIntentId;
   await handle(
     await provider.updateRefund(
@@ -229,8 +229,8 @@ test("a refund through the provider is pending until its event; a failed one pay
       "failed",
     ),
   );
-  expect(names()).toEqual(["payment-request-paid", "refund-failed"]);
-  expect(await request(asked.id)).toMatchObject({ state: "paid" });
+  expect(names()).toEqual(["refund-failed"]);
+  expect(await request(asked.id)).toMatchObject({ state: "paid", refunded: euros(0) });
   // Stripe may still succeed a refund it said failed.
   await handle(
     await provider.updateRefund(
@@ -238,7 +238,7 @@ test("a refund through the provider is pending until its event; a failed one pay
       "succeeded",
     ),
   );
-  expect(names()).toEqual(["payment-request-reopened", "refund-succeeded"]);
+  expect(names()).toEqual(["refund-succeeded"]);
   await handle(
     await provider.updateRefund(
       { stripeRefundId: refund.stripeRefundId!, paymentIntentId: intent, amount: 2_000 },
@@ -268,7 +268,7 @@ test("a refund made at the provider's dashboard is recorded; one of ours not wri
       "succeeded",
     ),
   );
-  expect(names()).toEqual(["refund-created", "payment-request-reopened", "refund-succeeded"]);
+  expect(names()).toEqual(["refund-created", "refund-succeeded"]);
   const found = await readPayment(memory.database, { paymentId: payment!.id }, options);
   expect(found!.refunds).toMatchObject([
     { reason: PROVIDER_REFUND_REASON, stripeRefundId: "re_dashboard_1", state: "succeeded" },

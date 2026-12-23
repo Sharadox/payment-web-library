@@ -21,6 +21,7 @@ const asked = (state: PaymentRequestState, extra: Partial<PaymentRequest> = {}):
   gates: ["start"],
   state,
   paid: euros(0),
+  refunded: euros(0),
   owed: euros(44_266),
   inProgress: false,
   fileId: null,
@@ -69,6 +70,25 @@ test("shows the amount, its share, what is paid and owed, the day and the gate",
   render(card({ request: asked("draft", { kind: { type: "fixed" }, gates: ["delivery"] }), locale: "pt" }));
   expect(screen.getByText("Rascunho")).toBeTruthy();
   expect(screen.getByText("Desbloqueia a Entrega")).toBeTruthy();
+});
+
+test("a refunded request stays paid: it shows what was refunded, and no Pay button", async () => {
+  const refunded = asked("paid", { paid: euros(44_266), refunded: euros(2_000), owed: euros(0) });
+  await act(async () =>
+    render(card({ request: Promise.resolve(refunded), onPay: vi.fn(), methods: Promise.resolve(["card"]) })),
+  );
+  expect(screen.getByText("Paid", { selector: "[data-tone] *, [data-tone]" })).toBeTruthy();
+  expect(screen.getByText("Refunded · €20.00")).toBeTruthy();
+  expect(screen.getByText("Refunded", { selector: "dt" }).nextElementSibling!.textContent).toBe("€20.00");
+  expect(button("Card")).toBeNull();
+  cleanup();
+  await act(async () => render(card({ request: Promise.resolve(refunded), locale: "pt" })));
+  expect(screen.getByText("Reembolsado · €20.00".replace("€20.00", "20,00 €"))).toBeTruthy();
+  cleanup();
+  await act(async () =>
+    render(card({ request: Promise.resolve(asked("paid", { paid: euros(44_266), owed: euros(0) })) })),
+  );
+  expect(screen.queryByText("Refunded", { exact: false })).toBeNull();
 });
 
 test("Pay opens the provider's page with the method pressed; a refusal says why", async () => {

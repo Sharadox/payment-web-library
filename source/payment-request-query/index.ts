@@ -15,13 +15,20 @@ import type {
 export const HELD = sql<string>`payment_request_held(payment_request.id)`;
 
 /**
- * The request's state on a day (`yyyy-mm-dd`): canceled, paid, partly paid, overdue (sent, unpaid, due before that
- * day), sent, or draft.
+ * What the payer paid toward the request: its allocations, before any refund. A request's state follows this, so a
+ * refund never reopens a paid request (nor blocks again what its payment opened); it shows as refunded instead.
+ */
+export const ALLOCATED = sql<string>`(select coalesce(sum(allocation.amount), 0) from payment_allocation allocation
+  where allocation.payment_request_id = payment_request.id)`;
+
+/**
+ * The request's state on a day (`yyyy-mm-dd`): canceled, paid, partly paid (by what was paid toward it, refunds
+ * aside), overdue (sent, unpaid, due before that day), sent, or draft.
  */
 export const paymentRequestState = (today: string) => sql<PaymentRequestState>`case
   when exists (select 1 from payment_request_canceled c where c.payment_request_id = payment_request.id) then 'canceled'
-  when ${HELD} >= payment_request.amount then 'paid'
-  when ${HELD} > 0 then 'partly-paid'
+  when ${ALLOCATED} >= payment_request.amount then 'paid'
+  when ${ALLOCATED} > 0 then 'partly-paid'
   when exists (select 1 from payment_request_sent s where s.payment_request_id = payment_request.id)
     and payment_request.due_date < ${today}::date then 'overdue'
   when exists (select 1 from payment_request_sent s where s.payment_request_id = payment_request.id) then 'sent'
@@ -63,6 +70,7 @@ export function selectPaymentRequests(database: Kysely<PaymentDatabase>, today: 
       where g.payment_request_id = payment_request.id)`.as("gateDelivery"),
     paymentRequestState(today).as("state"),
     HELD.as("held"),
+    ALLOCATED.as("allocated"),
     sql<boolean>`exists (select 1 from checkout c
       where c.payment_request_id = payment_request.id
         and exists (select 1 from checkout_completed d where d.checkout_id = c.id)
@@ -91,7 +99,7 @@ export function selectPaymentRequests(database: Kysely<PaymentDatabase>, today: 
 export function toPaymentRequest(row: PaymentRequestRow, currency: string): PaymentRequest {
   const money = (amount: string | number | bigint) => createMoney(Number(amount), currency);
   const amount = money(row.amount);
-  const held = Number(row.held);
+  const allocated = Number(row.allocated);
   const gates: PaymentGate[] = [];
   if (row.gateStart) gates.push("start");
   if (row.gateDelivery) gates.push("delivery");
@@ -108,8 +116,9 @@ export function toPaymentRequest(row: PaymentRequestRow, currency: string): Paym
     scheduleStepId: row.scheduleStepId,
     gates,
     state: row.state,
-    paid: money(held),
-    owed: money(row.state === "canceled" ? 0 : Math.max(amount.amount - held, 0)),
+    paid: money(allocated),
+    refunded: money(allocated - Number(row.held)),
+    owed: money(row.state === "canceled" ? 0 : Math.max(amount.amount - allocated, 0)),
     inProgress: row.inProgress,
     fileId: row.fileId,
     createdAt: row.createdAt,

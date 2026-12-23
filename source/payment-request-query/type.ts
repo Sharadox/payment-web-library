@@ -14,6 +14,7 @@ export interface PaymentRequestRow {
   gateDelivery: boolean;
   state: PaymentRequestState;
   held: string | number | bigint;
+  allocated: string | number | bigint;
   inProgress: boolean;
   fileId: string | null;
   createdAt: Date;

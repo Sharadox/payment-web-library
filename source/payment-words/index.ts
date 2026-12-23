@@ -46,6 +46,7 @@ export const PAYMENT_WORDS = {
     amount: { en: "Amount", pt: "Valor" },
     paid: { en: "Paid", pt: "Pago" },
     owed: { en: "Still to Pay", pt: "Por Pagar" },
+    refunded: { en: "Refunded", pt: "Reembolsado" },
     dueDate: { en: "Due By", pt: "Pagar Até" },
     share: { en: "Share", pt: "Parte" },
     pay: { en: "Pay", pt: "Pagar" },
