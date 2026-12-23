@@ -205,8 +205,10 @@ crash. Each runs in the caller's transaction when given one.
   `REFUND_TONE`.
 - **`payment-request-card`** `<PaymentRequestCard locale request? methods? onPay? navigate? onSend? onCancel? title? />`.
   Without `request`, its pending look (skeletons, no actions), for a caller's own `Suspense` fallback.
-- **`payment-request-section`** `<PaymentRequestSection locale currency today requests … onCreate? />`.
-- **`payment-section`** `<PaymentSection locale currency payments requests? payers? defaultPayerPartyId? recordMethods? onRecord? onRefund? />`.
+- **`payment-request-section`** `<PaymentRequestSection locale currency today requests … onCreate? />` (Add Request's
+  form stays open while the server answers; refused, it stays as typed, the refusal on its field).
+- **`payment-section`** `<PaymentSection locale currency payments requests? payers? defaultPayerPartyId? recordMethods? onRecord? onRefund? />` (Refund's form stays open while the server answers; refused, it stays as typed, the
+  refusal on its field).
   Record Payment asks, when `payers` (`{ partyId, name }[]`) are given, who paid (`defaultPayerPartyId`, else the first)
   and sends `payerPartyId` in `onRecord`'s record; it then offers only the chosen payer's `requests` (each may carry its
   `payerPartyId`) and those without one. It offers every method (`PAYMENT_METHODS`, cash first) unless

@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.11
+
+Add Request and Refund keep their forms open while the server answers (their button shows the loader): a refused one stays as typed, the refusal on its field, instead of closing and losing it.
+
 ## 0.1.10
 
 A payment request's Cancel Request dialog fits a phone: its buttons wrap instead of reaching past the dialog's width. Uses interface-web-library 0.5.7-development.66 and money-web-library 0.1.6-development.24.

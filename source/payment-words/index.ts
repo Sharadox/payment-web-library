@@ -17,6 +17,7 @@ export const PAYMENT_WORDS = {
     done: { en: "Done.", pt: "Feito." },
     failed: { en: "That didn't work. Please try again.", pt: "Não resultou. Tente novamente." },
     loading: { en: "Loading…", pt: "A carregar…" },
+    saving: { en: "Saving…", pt: "A guardar…" },
     invalidAmount: { en: "Type an amount, like 12.50.", pt: "Escreva um valor, como 12,50." },
   },
   state: {

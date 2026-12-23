@@ -19,6 +19,13 @@ import {
 import styles from "./index.module.scss";
 import type { PaymentRequestSectionProperties } from "@sharadox/payment-web-library/payment-request-section/type";
 import type { PaymentRequest } from "@sharadox/payment-web-library/payment/type";
+import type { ScreenAnswer } from "@sharadox/interface-web-library/screen-action/type";
+
+/** The field each refusal of Add Request is about. */
+const REFUSAL_FIELD: Record<string, "amount" | "due-date"> = {
+  "amount-invalid": "amount",
+  "date-invalid": "due-date",
+};
 
 type Shown = Omit<PaymentRequestSectionProperties, "requests"> & { requests: readonly PaymentRequest[] | undefined };
 
@@ -36,16 +43,17 @@ function SectionView(properties: Shown) {
   const run = useScreenAction(words);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
+  // The server's refusal of the last Save, shown on the field it is about, everything typed kept.
+  const [refusal, setRefusal] = useState<ScreenAnswer>(null);
+  const errorOn = (field: "amount" | "due-date") =>
+    refusal && REFUSAL_FIELD[refusal.reason] === field ? explainPaymentRefusal(refusal, locale) : null;
+  const open = (shown: boolean) => {
+    setRefusal(null);
+    setAdding(shown);
+  };
 
   const add = onCreate && (
-    <Button
-      look="secondary"
-      icon="plus"
-      disabled={requests === undefined || adding || saving}
-      pending={saving}
-      pendingLabel={say(PAYMENT_WORDS.common.loading, locale)}
-      onClick={() => setAdding(true)}
-    >
+    <Button look="secondary" icon="plus" disabled={requests === undefined || adding} onClick={() => open(true)}>
       {say(PAYMENT_WORDS.request.add, locale)}
     </Button>
   );
@@ -57,17 +65,21 @@ function SectionView(properties: Shown) {
           onSubmit={async (event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
-            setAdding(false);
+            // The form stays open, waiting: done, it closes; refused, it stays as typed.
+            let answer = null as ScreenAnswer;
+            setRefusal(null);
             setSaving(true);
-            await run(
-              () =>
-                onCreate!({
+            const done = await run(
+              async () =>
+                (answer = await onCreate!({
                   amount: createMoney(Number(data.get("amount")), currency),
                   dueDate: String(data.get("dueDate")),
-                }),
+                })),
               say(PAYMENT_WORDS.request.added, locale),
             );
             setSaving(false);
+            setRefusal(answer);
+            setAdding(!done);
           }}
         >
           <MoneyField
@@ -77,6 +89,7 @@ function SectionView(properties: Shown) {
             locale={PAYMENT_LOCALE_TAGS[locale]}
             invalidError={say(PAYMENT_WORDS.common.invalidAmount, locale)}
             required
+            error={errorOn("amount")}
           />
           <DateField
             label={say(PAYMENT_WORDS.request.dueDate, locale)}
@@ -87,12 +100,18 @@ function SectionView(properties: Shown) {
             min={today}
             today={today}
             required
+            error={errorOn("due-date")}
           />
           <div className={styles.buttons}>
-            <Button type="button" look="plain" onClick={() => setAdding(false)}>
+            <Button type="button" look="plain" onClick={() => open(false)}>
               {say(PAYMENT_WORDS.common.cancel, locale)}
             </Button>
-            <Button type="submit" look="primary">
+            <Button
+              type="submit"
+              look="primary"
+              pending={saving}
+              pendingLabel={say(PAYMENT_WORDS.common.saving, locale)}
+            >
               {say(PAYMENT_WORDS.common.save, locale)}
             </Button>
           </div>

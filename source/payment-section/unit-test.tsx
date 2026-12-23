@@ -319,3 +319,22 @@ test("a record that fails without an answer goes from the list and opens the for
   expect((screen.getByLabelText("Reference") as HTMLInputElement).value).toBe("");
   expect(alerts()).not.toContain("That didn't work. Please try again.");
 });
+
+test("a refused refund keeps its form open as typed, the refusal on its field; done, it closes", async () => {
+  const onRefund = vi.fn(async (): Promise<{ reason: string } | null> => ({ reason: "amount-invalid" }));
+  render(section({ onRefund, locale: "pt" }));
+  await act(async () => fireEvent.click(button("Reembolsar")!));
+  const dialog = screen.getByRole("dialog", { name: "Reembolsar Pagamento" });
+  fireEvent.change(within(dialog).getByLabelText("Motivo"), { target: { value: "Pago a mais." } });
+  await act(async () => fireEvent.submit(within(dialog).getByLabelText("Motivo").closest("form")!));
+  expect(onRefund).toHaveBeenCalled();
+  expect((within(dialog).getByLabelText("Motivo") as HTMLTextAreaElement).value).toBe("Pago a mais.");
+  expect(within(dialog).getByLabelText("Valor").getAttribute("aria-invalid")).toBe("true");
+  onRefund.mockImplementation(async () => ({ reason: "reason-invalid" }));
+  await act(async () => fireEvent.submit(within(dialog).getByLabelText("Motivo").closest("form")!));
+  expect(within(dialog).getByLabelText("Motivo").getAttribute("aria-invalid")).toBe("true");
+  expect(within(dialog).getByLabelText("Valor").getAttribute("aria-invalid")).toBeNull();
+  onRefund.mockImplementation(async () => null);
+  await act(async () => fireEvent.submit(within(dialog).getByLabelText("Motivo").closest("form")!));
+  expect(screen.queryByLabelText("Motivo")).toBeNull();
+});
