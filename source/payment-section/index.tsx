@@ -250,7 +250,17 @@ function SectionView(properties: Shown) {
       {say(PAYMENT_WORDS.payment.record, locale)}
     </Button>
   );
-  const close = () => setRefunding(null);
+  // The server answering Refund, and its refusal, shown on the field it is about with everything typed kept.
+  const [refundSaving, setRefundSaving] = useState(false);
+  const [refundRefusal, setRefundRefusal] = useState<ScreenAnswer>(null);
+  const refundError = (field: "amount" | "reason") =>
+    refundRefusal && REFUND_REFUSAL_FIELD[refundRefusal.reason] === field
+      ? explainPaymentRefusal(refundRefusal, locale)
+      : null;
+  const close = () => {
+    setRefundRefusal(null);
+    setRefunding(null);
+  };
   return (
     <Card title={say(PAYMENT_WORDS.payment.payments, locale)}>
       {add && <div className={styles.tools}>{add}</div>}
@@ -326,15 +336,21 @@ function SectionView(properties: Shown) {
               event.preventDefault();
               const data = new FormData(event.currentTarget);
               const payment = refunding;
-              close();
-              await run(
-                () =>
-                  onRefund!(payment, {
+              // The form stays open, waiting: done, it closes; refused, it stays as typed.
+              let answer = null as ScreenAnswer;
+              setRefundRefusal(null);
+              setRefundSaving(true);
+              const done = await run(
+                async () =>
+                  (answer = await onRefund!(payment, {
                     amount: createMoney(Number(data.get("amount")), currency),
                     reason: String(data.get("reason")).trim(),
-                  }),
+                  })),
                 say(PAYMENT_WORDS.payment.refundedText, locale),
               );
+              setRefundSaving(false);
+              setRefundRefusal(answer);
+              setRefunding((open) => (done ? null : open));
             }}
           >
             <MoneyField
@@ -345,6 +361,7 @@ function SectionView(properties: Shown) {
               defaultValue={createMoney(refundable(refunding), currency)}
               invalidError={say(PAYMENT_WORDS.common.invalidAmount, locale)}
               required
+              error={refundError("amount")}
             />
             <TextArea
               label={say(PAYMENT_WORDS.request.reason, locale)}
@@ -352,12 +369,18 @@ function SectionView(properties: Shown) {
               rows={3}
               required
               maxLength={REASON_MAXIMUM_LENGTH}
+              error={refundError("reason")}
             />
             <div className={styles.buttons}>
               <Button type="button" look="plain" onClick={close}>
                 {say(PAYMENT_WORDS.common.cancel, locale)}
               </Button>
-              <Button type="submit" look="danger">
+              <Button
+                type="submit"
+                look="danger"
+                pending={refundSaving}
+                pendingLabel={say(PAYMENT_WORDS.common.saving, locale)}
+              >
                 {say(PAYMENT_WORDS.payment.refund, locale)}
               </Button>
             </div>
@@ -373,6 +396,12 @@ function LoadedSection({ payments, ...properties }: PaymentSectionProperties) {
   return <SectionView {...properties} payments={payments instanceof Promise ? use(payments) : payments} />;
 }
 
+/** The field each refusal of a refund is about. */
+const REFUND_REFUSAL_FIELD: Record<string, "amount" | "reason"> = {
+  "amount-invalid": "amount",
+  "allocation-too-large": "amount",
+  "reason-invalid": "reason",
+};
 /**
  * The Payments section (staff): Record Payment first (the payer, when `payers` are given, the default first; amount;
  * method, every one unless `recordMethods` says otherwise; reference; and the request to place it on, the payer's own,
@@ -380,7 +409,8 @@ function LoadedSection({ payments, ...properties }: PaymentSectionProperties) {
  * not placed yet, its refunds and disputes, and Refund (an amount, the rest by default, and a reason) while anything
  * is left to refund. A recorded payment shows at once with a loader, taken back if the server refuses; every result
  * shows a notification. An amount or reference that can't be sent keeps the form open with its error; after a refusal
- * the form opens again as typed, the refusal beside its field or at the form's end. While the payments are on their way, the card shows with a skeleton and Record disabled.
+ * the form opens again as typed, the refusal beside its field or at the form's end. Refund's form stays open while the
+ * server answers: done, it closes; refused, it stays as typed, the refusal on its field. While the payments are on their way, the card shows with a skeleton and Record disabled.
  *
  * @example
  * <PaymentSection locale="pt" currency="EUR" payments={list(payer)} requests={open} onRecord={record} onRefund={refund} />

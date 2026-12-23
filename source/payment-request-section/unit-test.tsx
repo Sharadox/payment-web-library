@@ -86,8 +86,12 @@ test("Add Request asks an amount and a due day", async () => {
   await act(async () => fireEvent.click(button("Adicionar Pedido")!));
   fireEvent.change(screen.getByLabelText("Valor"), { target: { value: "1" } });
   await act(async () => fireEvent.submit(screen.getByLabelText("Valor").closest("form")!));
-  expect(screen.getByText("Escolha um dia válido (um pagamento não pode ser recebido no futuro).")).toBeTruthy();
-  await act(async () => fireEvent.click(button("Adicionar Pedido")!));
+  expect(
+    screen.getAllByText("Escolha um dia válido (um pagamento não pode ser recebido no futuro).").length,
+  ).toBeGreaterThan(0);
+  // Refused: the form stays open as typed, the refusal on the field it is about.
+  expect((screen.getByLabelText("Valor") as HTMLInputElement).value).toBe("1");
+  expect(screen.getByLabelText("Pagar Até").getAttribute("aria-invalid")).toBe("true");
   await act(async () => fireEvent.click(button("Cancelar")!));
   expect(screen.queryByLabelText("Valor")).toBeNull();
 });
