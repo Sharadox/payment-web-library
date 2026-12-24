@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.13
+
+interface-web-library 0.5.9 (notifications above dialogs) and the builds using it.
+
 ## 0.1.12
 
 Built with interface-web-library 0.5.8-development.69 and the newest file and money builds.
