@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.12
+
+Built with interface-web-library 0.5.8-development.69 and the newest file and money builds.
+
 ## 0.1.11
 
 Add Request and Refund keep their forms open while the server answers (their button shows the loader): a refused one stays as typed, the refusal on its field, instead of closing and losing it.
