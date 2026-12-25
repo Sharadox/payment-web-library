@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.16
+
+interface-web-library 0.5.12: a card's actions on one row, open lists never painted over.
+
 ## 0.1.15
 
 One copy of each library: interface 0.5.11-development.80, money 0.1.10-development.36.
