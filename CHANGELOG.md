@@ -4,7 +4,11 @@ What changed in each version of `@sharadox/payment-web-library`, newest first.
 
 ## 0.2.0
 
-No card inside a card: a job's payment requests are rows of one card (PaymentRequestCard bare), Add Request and Record Payment on the heading's line, Cancel Request and Refund secondary buttons, the amounts in one compact row.
+No card inside a card: a job's payment requests are rows of one card (PaymentRequestCard bare), Add Request and Record Payment on the heading's line, Cancel Request and Refund secondary buttons, the amounts in one compact row. Then development's 0.1.16 (below) folded in.
+
+## 0.1.16
+
+interface-web-library 0.5.12: a card's actions on one row, open lists never painted over.
 
 ## 0.1.15
 
