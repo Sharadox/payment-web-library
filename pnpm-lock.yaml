@@ -12,11 +12,11 @@ importers:
         specifier: 0.8.1-development.60
         version: 0.8.1-development.60(@electric-sql/pglite@0.5.16)(eslint@9.39.5)
       '@sharadox/interface-web-library':
-        specifier: 0.5.10-development.75
-        version: 0.5.10-development.75(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)
+        specifier: 0.5.11-development.80
+        version: 0.5.11-development.80(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)
       '@sharadox/money-web-library':
-        specifier: 0.1.9-development.33
-        version: 0.1.9-development.33(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)
+        specifier: 0.1.10-development.36
+        version: 0.1.10-development.36(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)
       '@sharadox/time-web-library':
         specifier: 0.5.1-development.68
         version: 0.5.1-development.68(react@19.3.1)
@@ -883,8 +883,8 @@ packages:
       react:
         optional: true
 
-  '@sharadox/interface-web-library@0.5.10-development.75':
-    resolution: {integrity: sha512-HeezRr/rqp02jqonJEmernX+6HJzT9tnsuna+eEgdcnsKMHbtkH4cz69XKXwCg+KPkOJfCCjSLqECNzwD5WbDw==}
+  '@sharadox/interface-web-library@0.5.11-development.80':
+    resolution: {integrity: sha512-UBey4puZUSN5sO9//JFmmyXVwW9R4aLVXEq72c2z8nae7leZyP98NoTTOaVjHzFfwY4cQsaaqNzbBEm6hnII2g==}
     engines: {node: '>=26'}
     peerDependencies:
       kysely: '>=0.28'
@@ -903,8 +903,8 @@ packages:
     peerDependencies:
       typescript: '>=6'
 
-  '@sharadox/money-web-library@0.1.9-development.33':
-    resolution: {integrity: sha512-rb5gZQPR/5lW9S4dgCm0ghnxEjM6IT0Q5SiHlH0WxzHEO3+xuDDIoLsZyHqGNtr2w+upZeNOWek/Lol5VI9/pw==}
+  '@sharadox/money-web-library@0.1.10-development.36':
+    resolution: {integrity: sha512-izVh3pYn6FMss6dd7/PyhAF58bVGnCFfFVixCWy7tBbvwHA7MePq6OVLWcCvp28ciAbizAWEj7rkcVsVnrgZOQ==}
     engines: {node: '>=26'}
     peerDependencies:
       react: '>=19'
@@ -2839,7 +2839,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@sharadox/interface-web-library@0.5.10-development.75(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)':
+  '@sharadox/interface-web-library@0.5.11-development.80(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)':
     dependencies:
       '@sharadox/icon-web-library': 0.9.1-development.94(react@19.3.1)
       '@sharadox/pointer-web-library': 0.5.1-development.65(react@19.3.1)
@@ -2855,9 +2855,9 @@ snapshots:
       sass: 1.108.2
       typescript: 6.0.3
 
-  '@sharadox/money-web-library@0.1.9-development.33(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)':
+  '@sharadox/money-web-library@0.1.10-development.36(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)':
     dependencies:
-      '@sharadox/interface-web-library': 0.5.10-development.75(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)
+      '@sharadox/interface-web-library': 0.5.11-development.80(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)
       '@sharadox/web-library': 0.12.1-development.75
     optionalDependencies:
       react: 19.3.1
