@@ -262,7 +262,10 @@ function SectionView(properties: Shown) {
     setRefunding(null);
   };
   return (
-    <Card title={say(PAYMENT_WORDS.payment.payments, locale)}>
+    <Card
+      title={say(PAYMENT_WORDS.payment.payments, locale)}
+      description={say(PAYMENT_WORDS.payment.paymentsText, locale)}
+    >
       {add && <div className={styles.tools}>{add}</div>}
       {recording && record}
       {payments === undefined ? (

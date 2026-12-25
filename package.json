@@ -1,6 +1,6 @@
 {
   "name": "@sharadox/payment-web-library",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Payments for web applications: payment requests by percentage or amount, schedules, payments by method, allocations, refunds, disputes and credits, behind a provider interface with a Stripe adapter (cards, MB WAY, Multibanco, bank transfer) and signed, idempotent webhooks.",
   "private": false,
   "license": "SEE LICENSE IN LICENSE.md",
@@ -72,8 +72,8 @@
   },
   "dependencies": {
     "@sharadox/database-web-library": "0.8.1-development.60",
-    "@sharadox/interface-web-library": "0.5.9-development.72",
-    "@sharadox/money-web-library": "0.1.8-development.30",
+    "@sharadox/interface-web-library": "0.5.10-development.75",
+    "@sharadox/money-web-library": "0.1.9-development.33",
     "@sharadox/time-web-library": "0.5.1-development.68",
     "@sharadox/web-library": "0.12.1-development.75",
     "kysely": "^0.28.21",
