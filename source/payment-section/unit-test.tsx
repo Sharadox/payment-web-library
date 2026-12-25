@@ -149,13 +149,15 @@ test("Refund asks an amount (the rest by default) and a reason", async () => {
   );
 });
 
-test("Record Payment comes before the list, in a row of its own, never beside it", async () => {
-  await act(async () => render(section({ onRecord: vi.fn(async () => null) })));
-  const button = screen.getByRole("button", { name: "Record Payment" });
-  const list = screen.getByRole("list");
-  expect(button.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(button.closest(".tools")).toBeTruthy();
-  expect(button.closest(".action")).toBeNull();
+test("a sub-section with no card around it: Record Payment in its heading's row; Refund is a secondary button", async () => {
+  const { container } = await act(async () =>
+    render(section({ onRecord: vi.fn(async () => null), onRefund: vi.fn(async () => null) })),
+  );
+  // "Payments Received": never the same name as the page's Payments section around it.
+  const heading = screen.getByRole("heading", { level: 3, name: "Payments Received" });
+  expect(heading.closest("header")!.contains(screen.getByRole("button", { name: "Record Payment" }))).toBe(true);
+  expect(container.querySelectorAll("[data-card]")).toHaveLength(0);
+  expect(screen.getAllByRole("button", { name: "Refund" })[0]!.className).toContain("secondary");
 });
 
 const open = async () => act(async () => fireEvent.click(button("Record Payment")!));

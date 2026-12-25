@@ -19,7 +19,7 @@ Multibanco, bank transfer) and webhooks verified by signature and handled once p
   its own transaction.
 - **Agent-first:** every action is a declared operation (`createPaymentOperations`) with zod schemas; the webhook is a
   route handler proven by the provider's signature.
-- **Screens:** a request's card (the client's payment page, with Pay per method), the Payment Requests and Payments
+- **Screens:** a request's card (the client's payment page, with Pay per method), the Payment Requests and Payments Received
   sections (staff: add, send, cancel, record, refund), in English and Portuguese, made of
   `@sharadox/interface-web-library`'s pieces.
 
@@ -206,9 +206,10 @@ crash. Each runs in the caller's transaction when given one.
 - **`payment-request-card`** `<PaymentRequestCard locale request? methods? onPay? navigate? onSend? onCancel? title? />`.
   Without `request`, its pending look (skeletons, no actions), for a caller's own `Suspense` fallback.
 - **`payment-request-section`** `<PaymentRequestSection locale currency today requests … onCreate? />` (Add Request's
-  form stays open while the server answers; refused, it stays as typed, the refusal on its field).
+  form stays open while the server answers; refused, it stays as typed, the refusal on its field). A sub-section
+  (interface `Section` level 3) with no card around it: Add Request in its heading's row, each request a bare row.
 - **`payment-section`** `<PaymentSection locale currency payments requests? payers? defaultPayerPartyId? recordMethods? onRecord? onRefund? />` (Refund's form stays open while the server answers; refused, it stays as typed, the
-  refusal on its field).
+  refusal on its field). A sub-section with no card around it, Record Payment in its heading's row.
   Record Payment asks, when `payers` (`{ partyId, name }[]`) are given, who paid (`defaultPayerPartyId`, else the first)
   and sends `payerPartyId` in `onRecord`'s record; it then offers only the chosen payer's `requests` (each may carry its
   `payerPartyId`) and those without one. It offers every method (`PAYMENT_METHODS`, cash first) unless

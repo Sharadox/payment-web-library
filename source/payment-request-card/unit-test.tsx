@@ -171,3 +171,18 @@ test("Mark Sent shows at once; a refused Cancel Request goes back", async () => 
   rerender(card({ request: asked("partly-paid", { paid: euros(1) }), onCancel }));
   expect(button("Cancel Request")).toBeNull();
 });
+
+test("Cancel Request is a secondary button beside Mark Sent; the amounts read in one compact row", async () => {
+  const { container } = render(card({ request: asked("draft"), onSend: vi.fn(), onCancel: vi.fn() }));
+  const send = button("Mark Sent")!;
+  const cancel = button("Cancel Request")!;
+  expect(cancel.className).toContain("secondary");
+  expect(cancel.parentElement).toBe(send.parentElement);
+  expect(container.querySelector("dl")!.className).toContain("figures");
+});
+
+test("bare (a row of a sub-section): its title one level under the sub-section's, no card of its own", () => {
+  const { container } = render(card({ request: asked("sent"), bare: true }));
+  expect(container.querySelector("[data-card]")).toBeNull();
+  expect(screen.getByRole("heading", { level: 4 })).toBeTruthy();
+});

@@ -1,13 +1,5 @@
 @use "style/payment" as *;
 
-/* Record Payment, before the list (Add first), at its end, in a row of its own. */
-.tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
 .list {
   display: flex;
   flex-direction: column;

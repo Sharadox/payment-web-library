@@ -85,7 +85,7 @@ export const PAYMENT_WORDS = {
     gateDelivery: { en: "Unblocks the Delivery", pt: "Desbloqueia a Entrega" },
   },
   payment: {
-    payments: { en: "Payments", pt: "Pagamentos" },
+    payments: { en: "Payments Received", pt: "Pagamentos Recebidos" },
     paymentsText: {
       en: "Money received, however it was paid. Each payment counts toward what is owed.",
       pt: "Dinheiro recebido, seja qual for a forma de pagamento. Cada pagamento conta para o que está em dívida.",

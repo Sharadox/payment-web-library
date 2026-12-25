@@ -34,7 +34,7 @@ type Shown = Omit<PaymentRequestCardProperties, "request" | "methods"> & {
 
 /** The card, with its values or (on their way) skeletons, and the actions its state allows. */
 function CardView(properties: Shown) {
-  const { locale, request, methods, title, onPay, onSend, onCancel } = properties;
+  const { locale, request, methods, title, bare, onPay, onSend, onCancel } = properties;
   const navigate = properties.navigate ?? ((url: string) => window.location.assign(url));
   const words = useMemo(
     () => ({
@@ -84,7 +84,7 @@ function CardView(properties: Shown) {
         </Button>
       )}
       {onCancel && request.paid.amount === 0 && (
-        <Button look="plain" disabled={pending} onClick={() => setCanceling(true)}>
+        <Button look="secondary" disabled={pending} onClick={() => setCanceling(true)}>
           {say(PAYMENT_WORDS.request.cancelRequest, locale)}
         </Button>
       )}
@@ -92,11 +92,10 @@ function CardView(properties: Shown) {
   );
   const close = () => setCanceling(false);
 
-  return (
-    <Card
-      title={title ?? `${say(PAYMENT_WORDS.request.request, locale)} ${request?.number ?? ""}`.trim()}
-      description={null}
-    >
+  const heading = title ?? `${say(PAYMENT_WORDS.request.request, locale)} ${request?.number ?? ""}`.trim();
+  const content = (
+    <>
+      {bare && <h4 className={styles.title}>{heading}</h4>}
       <div className={styles.request} aria-busy={pending || request === undefined || undefined}>
         {request ? (
           <div className={styles.actions}>
@@ -110,7 +109,7 @@ function CardView(properties: Shown) {
         ) : (
           <SkeletonValue width="10ch" label={say(PAYMENT_WORDS.common.loading, locale)} />
         )}
-        <dl className={styles.details}>
+        <dl className={styles.figures}>
           <div>
             <dt>{say(PAYMENT_WORDS.request.amount, locale)}</dt>
             <dd>{request ? formatMoney(request.amount, tag) : <SkeletonValue width="10ch" />}</dd>
@@ -221,6 +220,12 @@ function CardView(properties: Shown) {
           </div>
         </form>
       </Dialog>
+    </>
+  );
+  if (bare) return <div className={styles.bare}>{content}</div>;
+  return (
+    <Card title={heading} description={null}>
+      {content}
     </Card>
   );
 }
