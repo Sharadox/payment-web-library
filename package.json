@@ -73,7 +73,7 @@
   "dependencies": {
     "@sharadox/database-web-library": "0.8.1-development.60",
     "@sharadox/interface-web-library": "0.6.0-platform-redesign.92",
-    "@sharadox/money-web-library": "0.1.11-development.39",
+    "@sharadox/money-web-library": "0.1.12-development.42",
     "@sharadox/time-web-library": "0.5.1-development.68",
     "@sharadox/web-library": "0.12.1-development.75",
     "kysely": "^0.28.21",
