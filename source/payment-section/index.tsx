@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, use, useMemo, useRef, useState } from "react";
 import { Button } from "@sharadox/interface-web-library/button";
-import { Card } from "@sharadox/interface-web-library/card";
+import { Section } from "@sharadox/interface-web-library/section";
 import { Dialog } from "@sharadox/interface-web-library/dialog";
 import { EmptyState } from "@sharadox/interface-web-library/empty-state";
 import { Select } from "@sharadox/interface-web-library/select";
@@ -71,7 +71,7 @@ interface RecordDraft {
 /** What a payment brought, net of refunds, can still be refunded. */
 const refundable = (payment: Payment) => payment.amount.amount - payment.refunded.amount;
 
-/** The card: Record Payment first, then each payment with its method, allocations, refunds and Refund. */
+/** The sub-section: Record Payment in its heading's row, then each payment with its method, allocations, refunds and Refund. */
 function SectionView(properties: Shown) {
   const { locale, currency, payments, requests = [], onRecord, onRefund } = properties;
   const tag = PAYMENT_LOCALE_TAGS[locale];
@@ -262,11 +262,11 @@ function SectionView(properties: Shown) {
     setRefunding(null);
   };
   return (
-    <Card
+    <Section
+      level={3}
       title={say(PAYMENT_WORDS.payment.payments, locale)}
       description={say(PAYMENT_WORDS.payment.paymentsText, locale)}
       action={add || undefined}
-      actionPlace="head"
     >
       {recording && record}
       {payments === undefined ? (
@@ -391,7 +391,7 @@ function SectionView(properties: Shown) {
           </form>
         )}
       </Dialog>
-    </Card>
+    </Section>
   );
 }
 
@@ -414,7 +414,7 @@ const REFUND_REFUSAL_FIELD: Record<string, "amount" | "reason"> = {
  * is left to refund. A recorded payment shows at once with a loader, taken back if the server refuses; every result
  * shows a notification. An amount or reference that can't be sent keeps the form open with its error; after a refusal
  * the form opens again as typed, the refusal beside its field or at the form's end. Refund's form stays open while the
- * server answers: done, it closes; refused, it stays as typed, the refusal on its field. While the payments are on their way, the card shows with a skeleton and Record disabled.
+ * server answers: done, it closes; refused, it stays as typed, the refusal on its field. A sub-section (interface `Section` level 3, no card around it), Record Payment in its heading's row. While the payments are on their way, it shows with a skeleton and Record disabled.
  *
  * @example
  * <PaymentSection locale="pt" currency="EUR" payments={list(payer)} requests={open} onRecord={record} onRefund={refund} />

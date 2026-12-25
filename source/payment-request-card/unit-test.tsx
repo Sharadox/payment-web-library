@@ -181,8 +181,8 @@ test("Cancel Request is a secondary button beside Mark Sent; the amounts read in
   expect(container.querySelector("dl")!.className).toContain("figures");
 });
 
-test("bare (a row of a section's card): its title, no card of its own", () => {
+test("bare (a row of a sub-section): its title one level under the sub-section's, no card of its own", () => {
   const { container } = render(card({ request: asked("sent"), bare: true }));
   expect(container.querySelector("[data-card]")).toBeNull();
-  expect(screen.getByRole("heading", { level: 3 })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 4 })).toBeTruthy();
 });

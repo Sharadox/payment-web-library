@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, use, useMemo, useState } from "react";
 import { Button } from "@sharadox/interface-web-library/button";
-import { Card } from "@sharadox/interface-web-library/card";
+import { Section } from "@sharadox/interface-web-library/section";
 import { DateField } from "@sharadox/interface-web-library/date-field";
 import { EmptyState } from "@sharadox/interface-web-library/empty-state";
 import { SkeletonValue } from "@sharadox/interface-web-library/skeleton-value";
@@ -58,11 +58,11 @@ function SectionView(properties: Shown) {
     </Button>
   );
   return (
-    <Card
+    <Section
+      level={3}
       title={say(PAYMENT_WORDS.request.requests, locale)}
       description={say(PAYMENT_WORDS.request.requestsText, locale)}
       action={add}
-      actionPlace="head"
     >
       {adding && (
         <form
@@ -148,7 +148,7 @@ function SectionView(properties: Shown) {
           ))}
         </ul>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -158,8 +158,8 @@ function LoadedSection({ requests, ...properties }: PaymentRequestSectionPropert
 }
 
 /**
- * The Payment Requests section: Add Request first for staff (an amount and a due day), then one `PaymentRequestCard`
- * per request, soonest due first as listed, each with the actions given (Pay on the client's page; Mark Sent and
+ * The Payment Requests sub-section (interface `Section` level 3, no card around it): Add Request in its heading's row
+ * for staff (an amount and a due day), then one bare `PaymentRequestCard` row per request, soonest due first as listed, each with the actions given (Pay on the client's page; Mark Sent and
  * Cancel Request for staff). A request added shows once the server has numbered it, with a loader on Add Request
  * until then; every result shows a notification. While the requests are on their way, a skeleton and Add disabled.
  *

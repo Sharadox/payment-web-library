@@ -95,7 +95,7 @@ function CardView(properties: Shown) {
   const heading = title ?? `${say(PAYMENT_WORDS.request.request, locale)} ${request?.number ?? ""}`.trim();
   const content = (
     <>
-      {bare && <h3 className={styles.title}>{heading}</h3>}
+      {bare && <h4 className={styles.title}>{heading}</h4>}
       <div className={styles.request} aria-busy={pending || request === undefined || undefined}>
         {request ? (
           <div className={styles.actions}>
