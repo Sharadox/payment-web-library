@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.1.17
+
+interface-web-library 0.5.13: on a phone a card's buttons share the row even when drawn wide.
+
 ## 0.1.16
 
 interface-web-library 0.5.12: a card's actions on one row, open lists never painted over.
