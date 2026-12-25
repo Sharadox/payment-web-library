@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.2.0
+
+No card inside a card: a job's payment requests are rows of one card (PaymentRequestCard bare), Add Request and Record Payment on the heading's line, Cancel Request and Refund secondary buttons, the amounts in one compact row.
+
 ## 0.1.15
 
 One copy of each library: interface 0.5.11-development.80, money 0.1.10-development.36.

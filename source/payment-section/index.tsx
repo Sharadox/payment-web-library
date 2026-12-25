@@ -265,8 +265,9 @@ function SectionView(properties: Shown) {
     <Card
       title={say(PAYMENT_WORDS.payment.payments, locale)}
       description={say(PAYMENT_WORDS.payment.paymentsText, locale)}
+      action={add || undefined}
+      actionPlace="head"
     >
-      {add && <div className={styles.tools}>{add}</div>}
       {recording && record}
       {payments === undefined ? (
         <SkeletonValue width="24ch" label={say(PAYMENT_WORDS.common.loading, locale)} />
@@ -317,7 +318,7 @@ function SectionView(properties: Shown) {
               </div>
               {onRefund && refundable(payment) > 0 && (
                 <div className={styles.buttons}>
-                  <Button look="plain" disabled={pending} onClick={() => setRefunding(payment)}>
+                  <Button look="secondary" disabled={pending} onClick={() => setRefunding(payment)}>
                     {say(PAYMENT_WORDS.payment.refund, locale)}
                   </Button>
                 </div>

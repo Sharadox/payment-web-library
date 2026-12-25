@@ -11,6 +11,8 @@ export interface PaymentRequestCardProperties {
   request?: Promise<PaymentRequest> | PaymentRequest;
   /** Its title, in Title Case ("Deposit · Job 1024"); "Payment Request <number>" unless told. */
   title?: string;
+  /** A row of a section's card (the job's Payment Requests): its title and values without a card of its own. */
+  bare?: boolean;
   /** The methods offered for what is owed (the client's page), or their promise: Pay shows for each when given. */
   methods?: Promise<readonly OnlinePaymentMethod[]> | readonly OnlinePaymentMethod[];
   /** Pay with a method: makes a checkout and answers where to send the payer, or why not. */

@@ -62,6 +62,7 @@ function SectionView(properties: Shown) {
       title={say(PAYMENT_WORDS.request.requests, locale)}
       description={say(PAYMENT_WORDS.request.requestsText, locale)}
       action={add}
+      actionPlace="head"
     >
       {adding && (
         <form
@@ -134,6 +135,7 @@ function SectionView(properties: Shown) {
           {requests.map((request) => (
             <li key={request.id}>
               <PaymentRequestCard
+                bare
                 locale={locale}
                 request={request}
                 title={requestTitle?.(request)}

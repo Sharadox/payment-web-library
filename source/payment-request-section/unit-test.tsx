@@ -74,6 +74,17 @@ test("one card per request, with its title and the actions given", async () => {
   expect(onCancel).toHaveBeenCalledWith(expect.objectContaining({ id: "1" }), "Wrong.");
 });
 
+test("no card inside a card: the requests are rows of the section's one card, Add Request on its heading's line", async () => {
+  const { container } = render(section({ requests: [asked("1"), asked("2")], onCreate: vi.fn() }));
+  expect(container.querySelectorAll("[data-card]")).toHaveLength(1);
+  expect(container.querySelector("[data-card]")!.className).toContain("actionHead");
+  expect(button("Add Request")!.closest(".action")).toBeTruthy();
+  expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
+    "Payment Request 2027-0001",
+    "Payment Request 2027-0002",
+  ]);
+});
+
 test("Add Request asks an amount and a due day", async () => {
   const onCreate = vi.fn(async () => null);
   render(section({ onCreate, locale: "pt" }));
