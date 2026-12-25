@@ -153,7 +153,8 @@ test("a sub-section with no card around it: Record Payment in its heading's row;
   const { container } = await act(async () =>
     render(section({ onRecord: vi.fn(async () => null), onRefund: vi.fn(async () => null) })),
   );
-  const heading = screen.getByRole("heading", { level: 3, name: "Payments" });
+  // "Payments Received": never the same name as the page's Payments section around it.
+  const heading = screen.getByRole("heading", { level: 3, name: "Payments Received" });
   expect(heading.closest("header")!.contains(screen.getByRole("button", { name: "Record Payment" }))).toBe(true);
   expect(container.querySelectorAll("[data-card]")).toHaveLength(0);
   expect(screen.getAllByRole("button", { name: "Refund" })[0]!.className).toContain("secondary");

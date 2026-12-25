@@ -19,7 +19,7 @@ Multibanco, bank transfer) and webhooks verified by signature and handled once p
   its own transaction.
 - **Agent-first:** every action is a declared operation (`createPaymentOperations`) with zod schemas; the webhook is a
   route handler proven by the provider's signature.
-- **Screens:** a request's card (the client's payment page, with Pay per method), the Payment Requests and Payments
+- **Screens:** a request's card (the client's payment page, with Pay per method), the Payment Requests and Payments Received
   sections (staff: add, send, cancel, record, refund), in English and Portuguese, made of
   `@sharadox/interface-web-library`'s pieces.
 
