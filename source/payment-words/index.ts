@@ -44,6 +44,10 @@ export const PAYMENT_WORDS = {
   request: {
     request: { en: "Payment Request", pt: "Pedido de Pagamento" },
     requests: { en: "Payment Requests", pt: "Pedidos de Pagamento" },
+    requestsText: {
+      en: "Requests asking the client to pay part or all of the price, each with its due date and the ways to pay.",
+      pt: "Pedidos ao cliente para pagar parte ou a totalidade do preço, cada um com a sua data-limite e as formas de pagar.",
+    },
     amount: { en: "Amount", pt: "Valor" },
     paid: { en: "Paid", pt: "Pago" },
     owed: { en: "Still to Pay", pt: "Por Pagar" },
@@ -82,6 +86,10 @@ export const PAYMENT_WORDS = {
   },
   payment: {
     payments: { en: "Payments", pt: "Pagamentos" },
+    paymentsText: {
+      en: "Money received, however it was paid. Each payment counts toward what is owed.",
+      pt: "Dinheiro recebido, seja qual for a forma de pagamento. Cada pagamento conta para o que está em dívida.",
+    },
     received: { en: "Received", pt: "Recebido" },
     method: { en: "Method", pt: "Método" },
     payer: { en: "Payer", pt: "Pagador" },

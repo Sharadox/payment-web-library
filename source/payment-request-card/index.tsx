@@ -93,7 +93,10 @@ function CardView(properties: Shown) {
   const close = () => setCanceling(false);
 
   return (
-    <Card title={title ?? `${say(PAYMENT_WORDS.request.request, locale)} ${request?.number ?? ""}`.trim()}>
+    <Card
+      title={title ?? `${say(PAYMENT_WORDS.request.request, locale)} ${request?.number ?? ""}`.trim()}
+      description={null}
+    >
       <div className={styles.request} aria-busy={pending || request === undefined || undefined}>
         {request ? (
           <div className={styles.actions}>

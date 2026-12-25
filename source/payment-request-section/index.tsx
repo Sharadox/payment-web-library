@@ -58,7 +58,11 @@ function SectionView(properties: Shown) {
     </Button>
   );
   return (
-    <Card title={say(PAYMENT_WORDS.request.requests, locale)} action={add}>
+    <Card
+      title={say(PAYMENT_WORDS.request.requests, locale)}
+      description={say(PAYMENT_WORDS.request.requestsText, locale)}
+      action={add}
+    >
       {adding && (
         <form
           className={styles.form}
