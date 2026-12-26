@@ -73,7 +73,7 @@ const refundable = (payment: Payment) => payment.amount.amount - payment.refunde
 
 /** The sub-section: Record Payment in its heading's row, then each payment with its method, allocations, refunds and Refund. */
 function SectionView(properties: Shown) {
-  const { locale, currency, payments, requests = [], onRecord, onRefund } = properties;
+  const { locale, currency, payments, requests = [], onRecord, onRefund, timeZone = "UTC" } = properties;
   const tag = PAYMENT_LOCALE_TAGS[locale];
   const words = useMemo(
     () => ({
@@ -289,7 +289,7 @@ function SectionView(properties: Shown) {
                 <strong>{`${formatMoney(payment.amount, tag)} · ${methodWords(payment.method, locale)}`}</strong>
                 <small>
                   {[
-                    new Intl.DateTimeFormat(tag, { dateStyle: "medium" }).format(payment.receivedAt),
+                    new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeZone }).format(payment.receivedAt),
                     payment.source.type === "manual" ? payment.source.reference : payment.source.paymentIntentId,
                   ].join(" · ")}
                 </small>
@@ -417,7 +417,7 @@ const REFUND_REFUSAL_FIELD: Record<string, "amount" | "reason"> = {
  * server answers: done, it closes; refused, it stays as typed, the refusal on its field. A sub-section (interface `Section` level 3, no card around it), Record Payment in its heading's row. While the payments are on their way, it shows with a skeleton and Record disabled.
  *
  * @example
- * <PaymentSection locale="pt" currency="EUR" payments={list(payer)} requests={open} onRecord={record} onRefund={refund} />
+ * <PaymentSection locale="pt" currency="EUR" timeZone="Europe/Lisbon" payments={list(payer)} requests={open} onRecord={record} onRefund={refund} />
  * <PaymentSection locale="en" currency="EUR" payments={payments} payers={[{ partyId, name: "Ana Silva" }]}
  *   defaultPayerPartyId={partyId} requests={[{ id, label: "2027-0001", payerPartyId: partyId }]} onRecord={record} />
  */
