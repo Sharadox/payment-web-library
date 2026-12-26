@@ -25,6 +25,11 @@ export interface PaymentSectionProperties {
   locale: PaymentLocale;
   /** The company's currency. */
   currency: string;
+  /**
+   * The company's time zone (an IANA name, `Europe/Lisbon`), each payment's day written on its clock, the same on the
+   * server and in the browser whatever their own clocks (else hydration fails); `UTC` unless told.
+   */
+  timeZone?: string;
   /** The payer's (or a job's) payments, or their promise (the card shows at once, its values streaming in). */
   payments: Promise<readonly Payment[]> | readonly Payment[];
   /**

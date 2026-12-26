@@ -208,7 +208,7 @@ crash. Each runs in the caller's transaction when given one.
 - **`payment-request-section`** `<PaymentRequestSection locale currency today requests … onCreate? />` (Add Request's
   form stays open while the server answers; refused, it stays as typed, the refusal on its field). A sub-section
   (interface `Section` level 3) with no card around it: Add Request in its heading's row, each request a bare row.
-- **`payment-section`** `<PaymentSection locale currency payments requests? payers? defaultPayerPartyId? recordMethods? onRecord? onRefund? />` (Refund's form stays open while the server answers; refused, it stays as typed, the
+- **`payment-section`** `<PaymentSection locale currency timeZone? payments requests? payers? defaultPayerPartyId? recordMethods? onRecord? onRefund? />` (each payment's day on the company's clock, `timeZone`, `UTC` unless told, so the server's draw hydrates as is; Refund's form stays open while the server answers; refused, it stays as typed, the
   refusal on its field). A sub-section with no card around it, Record Payment in its heading's row.
   Record Payment asks, when `payers` (`{ partyId, name }[]`) are given, who paid (`defaultPayerPartyId`, else the first)
   and sends `payerPartyId` in `onRecord`'s record; it then offers only the chosen payer's `requests` (each may carry its

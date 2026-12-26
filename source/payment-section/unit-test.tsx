@@ -340,3 +340,23 @@ test("a refused refund keeps its form open as typed, the refusal on its field; d
   await act(async () => fireEvent.submit(within(dialog).getByLabelText("Motivo").closest("form")!));
   expect(screen.queryByLabelText("Motivo")).toBeNull();
 });
+
+// The section is drawn on the server, then hydrated in the browser: a payment's day written on the process's clock
+// differs between the two near midnight (React's hydration error #418), so it is written on the company's clock.
+test.each(["UTC", "Asia/Singapore"])(
+  "a payment's day is on the company's clock, whatever the process's (%s)",
+  async (zone) => {
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+      const late = { ...card, receivedAt: new Date("2027-01-05T22:30:00Z") };
+      await act(async () =>
+        render(<PaymentSection locale="en" currency="EUR" payments={[late]} timeZone="Europe/Lisbon" />),
+      );
+      expect(screen.getByText("5 Jan 2027 · pi_1")).toBeTruthy();
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  },
+);

@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.2.1
+
+PaymentSection writes each payment's day on the company's clock (timeZone, UTC unless told), so a page drawn on the server hydrates without a mismatch.
+
 ## 0.2.0
 
 Payment Requests and Payments are sub-sections (interface Section level 3) with no card around them: Add Request and Record Payment in their heading's row, a request's title one level under. No card inside a card: a job's payment requests are rows of one card (PaymentRequestCard bare), Add Request and Record Payment on the heading's line, Cancel Request and Refund secondary buttons, the amounts in one compact row. Then development's 0.1.16 (below) folded in. Then development's 0.1.17 (below) folded in. The payments sub-section is called Payments Received (Pagamentos Recebidos), never the same name as the page section around it.
