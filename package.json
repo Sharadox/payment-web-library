@@ -71,23 +71,23 @@
     "*.{json,md,yml,yaml,scss}": "prettier --write"
   },
   "dependencies": {
-    "@sharadox/database-web-library": "0.8.1-development.60",
-    "@sharadox/interface-web-library": "0.6.0-development.99",
-    "@sharadox/money-web-library": "0.1.12-development.42",
-    "@sharadox/time-web-library": "0.5.1-development.68",
-    "@sharadox/web-library": "0.12.1-development.75",
+    "@sharadox/database-web-library": "^0.9.0",
+    "@sharadox/interface-web-library": "^0.7.1",
+    "@sharadox/money-web-library": "^0.1.12",
+    "@sharadox/time-web-library": "^0.5.1",
+    "@sharadox/web-library": "^0.14.0",
     "kysely": "^0.28.21",
     "stripe": "^23.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",
-    "@sharadox/es-lint-configuration-web-library": "^0.1.3",
-    "@sharadox/library-build-web-library": "^0.2.1",
-    "@sharadox/prettier-configuration-web-library": "^0.1.2",
-    "@sharadox/turborepo-configuration-web-library": "^0.1.4",
-    "@sharadox/type-script-configuration-web-library": "^0.2.3",
-    "@sharadox/vitest-configuration-web-library": "^0.2.1",
+    "@sharadox/es-lint-configuration-web-library": "^0.1.5",
+    "@sharadox/library-build-web-library": "^0.3.2",
+    "@sharadox/prettier-configuration-web-library": "^0.1.4",
+    "@sharadox/turborepo-configuration-web-library": "^0.1.6",
+    "@sharadox/type-script-configuration-web-library": "^0.2.5",
+    "@sharadox/vitest-configuration-web-library": "^0.3.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.6",
@@ -116,7 +116,7 @@
   "homepage": "https://github.com/Sharadox/payment-web-library#readme",
   "pnpm": {
     "overrides": {
-      "@sharadox/interface-web-library": "0.6.0-development.99"
+      "@sharadox/interface-web-library": "^0.7.1"
     }
   }
 }
