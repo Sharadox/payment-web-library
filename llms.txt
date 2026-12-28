@@ -1,6 +1,6 @@
 # payment-web-library
 
-> Payments for web applications: payment requests by percentage or amount, schedules, payments by method and refunds, behind a provider interface with a Stripe adapter.
+> Payments for web applications: payment requests by percentage or amount, schedules, payments by method, allocations, refunds, disputes and credits, behind a provider interface with a Stripe adapter (cards, MB WAY, Multibanco, bank transfer) and signed, idempotent webhooks.
 
 This file describes the repository itself, for language models and agents.
 
@@ -8,3 +8,10 @@ This file describes the repository itself, for language models and agents.
 - Agents: AGENTS.md (purpose, layout, commands, rules, how its specialist agent works); the workspace guide is https://github.com/Sharadox/sharadox-tool/blob/index/AGENTS.md
 - Commands: pnpm install, pnpm test:unit, pnpm build, pnpm lint, pnpm type-check, pnpm verify
 - License: Sharadox Open Source License (Licença de Código Aberto Sharadox) 0.3.0; LICENSE.md links the binding Portuguese text (source/license/portuguese.md) and the English translation (source/license/english.md)
+- Purpose: payment requests (fixed or percentage of a total, due day, start/delivery gates, draft → sent → overdue/partly-paid → paid, canceled), payment schedules (basis points adding to 10,000, split to the cent), payments by method (card, mb-way, multibanco, bank-transfer, cash, credit) placed on requests (allocations), refunds (unplaced money first, then the latest allocations), disputes, checkouts through a PaymentProvider (Stripe or memory), signed webhooks handled once per event id; screens (en, pt)
+- Tables (schema platform, records in platform.payment_migration): payment_request (+ _percentage/_fixed, _step, _gate_start, _gate_delivery, _sent, _canceled, _file), payment (+ _card/_mb_way/_multibanco/_bank_transfer/_cash/_credit, _stripe/_manual), payment_allocation, refund (+ _stripe, _succeeded/_failed, refund_allocation), dispute (+ _won/_lost), checkout (+ _completed/_expired/_failed), provider_event, stripe_customer; party, file and payment schedule step ids have no key (PAYMENT_OUTSIDE_REFERENCES)
+- Rules: PaymentOptions { currency, timeZone, now?, provider?, branch?, methods?, readPayer?, createNumber?, onEvent? }; onEvent runs in the change's transaction (payment-request-paid opens gates, issues invoices, earns commissions); functions throw PaymentRefusal { reason }
+- Methods: selectPaymentMethods(amount, payer, offers) with Stripe's limits (MB WAY consumers in EUR to 5,000 €; Multibanco EUR to 99,999 €; bank transfer EUR); PORTUGAL_PAYMENT_METHOD_OFFERS (consumers to 1,000 €: card, MB WAY, Multibanco; above or businesses: bank transfer, card)
+- Operations: createPaymentOperations(options) → payment-request-list/read/create/schedule/update/send/cancel/checkout-create/checkout-list, payment-list/read/record/allocate/refund ({ name, way, description, input, output, run } with zod); the webhook is createPaymentWebhookRoute (the signature is the proof)
+- Stripe: createStripePaymentProvider({ secretKey, webhookSecret, … }) on API 2026-12-16 (Checkout's allowed_payment_method_types: the methods must be on in the Stripe Dashboard); idempotency keys per checkout, refund and customer
+- Tests: createTestPaymentDatabase() (PGlite), createMemoryPaymentProvider() (pay, settle, expire, dispute… as signed webhooks), TEST_PAYMENT_OPTIONS (EUR, Lisbon), TEST_PAYMENT_SCHEDULE
