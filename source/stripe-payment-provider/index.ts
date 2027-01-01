@@ -101,7 +101,7 @@ const branchOf = (metadata: Metadata) => metadata?.branch || undefined;
  * - `charge.dispute.created`, `charge.dispute.closed`.
  *
  * A payment's method and amount are read from its PaymentIntent (with its payment method). Our ids and the branch
- * travel in every object's metadata, each request has an idempotency key, and Connect is not used.
+ * travel in every object's metadata, each request has an idempotency key, Connect is not used, and Stripe gets no telemetry (`telemetry: false`).
  *
  * @example
  * const provider = createStripePaymentProvider({
@@ -121,7 +121,10 @@ export function createStripePaymentProvider({
   if (!Number.isInteger(checkoutMinutes) || checkoutMinutes < 30 || checkoutMinutes > 1440) {
     throw new RangeError("A Stripe checkout lasts from 30 to 1,440 minutes.");
   }
+  // No telemetry (privacy by default): Stripe's client otherwise sends the last request's timing, a description of
+  // the machine (uname) and a telemetry id it keeps in a file.
   const stripe = new Stripe(secretKey, {
+    telemetry: false,
     maxNetworkRetries: 2,
     ...(fetchFunction && { httpClient: Stripe.createFetchHttpClient(fetchFunction) }),
   });

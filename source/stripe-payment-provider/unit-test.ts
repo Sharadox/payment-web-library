@@ -490,3 +490,15 @@ test("reads disputes and how they close", async () => {
     { type: "dispute-closed", stripeDisputeId: "dp_test_1", outcome: "won" },
   ]);
 });
+
+test("sends Stripe no telemetry: no request timings, no machine description, no telemetry id", async () => {
+  const { provider, calls } = providerWith(() => ({ id: "cus_test_1", object: "customer" }));
+  await provider.createCustomer({ partyId: "party-1", name: "Ana" });
+  await provider.createCustomer({ partyId: "party-2", name: "Rui" });
+  expect(calls.map(({ headers }) => headers.get("x-stripe-client-telemetry"))).toEqual([null, null]);
+  for (const { headers } of calls) {
+    const described = JSON.parse(headers.get("x-stripe-client-user-agent") ?? "{}") as Record<string, unknown>;
+    expect(described).not.toHaveProperty("platform");
+    expect(described).not.toHaveProperty("telemetry_id");
+  }
+});
