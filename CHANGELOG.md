@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/payment-web-library`, newest first.
 
+## 0.2.2
+
+The Stripe client sends no telemetry (telemetry: false): no request timings, no machine description, no telemetry id file.
+
 ## 0.2.1
 
 PaymentSection writes each payment's day on the company's clock (timeZone, UTC unless told), so a page drawn on the server hydrates without a mismatch.
