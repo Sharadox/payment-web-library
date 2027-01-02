@@ -7,6 +7,7 @@
   "author": "Sharadox <contact@sharadox.com>",
   "type": "module",
   "exports": {
+    "./documentation.json": "./documentation.json",
     "./*/type": {
       "sharadox-source": "./source/*/type.ts",
       "types": "./distribution/*/type.d.ts"
@@ -23,7 +24,8 @@
   "files": [
     "distribution",
     "LICENSE.md",
-    "source/license"
+    "source/license",
+    "documentation.json"
   ],
   "sideEffects": [
     "**/*.css"
@@ -53,13 +55,13 @@
   },
   "scripts": {
     "build": "library-build",
-    "lint": "eslint --max-warnings=0 .",
+    "lint": "eslint --max-warnings=0 . && documentation-generate --check",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "type-check": "tsc --noEmit",
     "test:unit": "vitest run --coverage",
     "test:benchmark": "vitest bench --run --passWithNoTests",
-    "documentation:build": "typedoc",
+    "documentation:build": "documentation-generate",
     "verify": "turbo run format:check lint type-check test:unit test:benchmark build",
     "prepare": "turborepo-configuration library && (husky || true)"
   },
@@ -83,7 +85,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",
     "@sharadox/es-lint-configuration-web-library": "^0.1.5",
-    "@sharadox/library-build-web-library": "^0.3.2",
+    "@sharadox/library-build-web-library": "0.4.1-development.70",
     "@sharadox/prettier-configuration-web-library": "^0.1.4",
     "@sharadox/turborepo-configuration-web-library": "^0.1.6",
     "@sharadox/type-script-configuration-web-library": "^0.2.5",
@@ -113,7 +115,7 @@
     "type": "git",
     "url": "git+https://github.com/Sharadox/payment-web-library.git"
   },
-  "homepage": "https://github.com/Sharadox/payment-web-library#readme",
+  "homepage": "https://sharadox.com/en/documentation/payment-web-library",
   "pnpm": {
     "overrides": {
       "@sharadox/interface-web-library": "^0.7.1"
