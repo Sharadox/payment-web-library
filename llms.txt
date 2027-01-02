@@ -1,17 +1,540 @@
-# payment-web-library
+# @sharadox/payment-web-library
 
 > Payments for web applications: payment requests by percentage or amount, schedules, payments by method, allocations, refunds, disputes and credits, behind a provider interface with a Stripe adapter (cards, MB WAY, Multibanco, bank transfer) and signed, idempotent webhooks.
 
-This file describes the repository itself, for language models and agents.
+Full documentation: https://sharadox.com/en/documentation/payment-web-library
 
-- Repository: https://github.com/Sharadox/payment-web-library (Sharadox organization; main branch `index`, work on `<feature>.development` → `development` → `index`)
-- Agents: AGENTS.md (purpose, layout, commands, rules, how its specialist agent works); the workspace guide is https://github.com/Sharadox/sharadox-tool/blob/index/AGENTS.md
-- Commands: pnpm install, pnpm test:unit, pnpm build, pnpm lint, pnpm type-check, pnpm verify
-- License: Sharadox Open Source License (Licença de Código Aberto Sharadox) 0.3.0; LICENSE.md links the binding Portuguese text (source/license/portuguese.md) and the English translation (source/license/english.md)
-- Purpose: payment requests (fixed or percentage of a total, due day, start/delivery gates, draft → sent → overdue/partly-paid → paid, canceled), payment schedules (basis points adding to 10,000, split to the cent), payments by method (card, mb-way, multibanco, bank-transfer, cash, credit) placed on requests (allocations), refunds (unplaced money first, then the latest allocations), disputes, checkouts through a PaymentProvider (Stripe or memory), signed webhooks handled once per event id; screens (en, pt)
-- Tables (schema platform, records in platform.payment_migration): payment_request (+ _percentage/_fixed, _step, _gate_start, _gate_delivery, _sent, _canceled, _file), payment (+ _card/_mb_way/_multibanco/_bank_transfer/_cash/_credit, _stripe/_manual), payment_allocation, refund (+ _stripe, _succeeded/_failed, refund_allocation), dispute (+ _won/_lost), checkout (+ _completed/_expired/_failed), provider_event, stripe_customer; party, file and payment schedule step ids have no key (PAYMENT_OUTSIDE_REFERENCES)
-- Rules: PaymentOptions { currency, timeZone, now?, provider?, branch?, methods?, readPayer?, createNumber?, onEvent? }; onEvent runs in the change's transaction (payment-request-paid opens gates, issues invoices, earns commissions); functions throw PaymentRefusal { reason }
-- Methods: selectPaymentMethods(amount, payer, offers) with Stripe's limits (MB WAY consumers in EUR to 5,000 €; Multibanco EUR to 99,999 €; bank transfer EUR); PORTUGAL_PAYMENT_METHOD_OFFERS (consumers to 1,000 €: card, MB WAY, Multibanco; above or businesses: bank transfer, card)
-- Operations: createPaymentOperations(options) → payment-request-list/read/create/schedule/update/send/cancel/checkout-create/checkout-list, payment-list/read/record/allocate/refund ({ name, way, description, input, output, run } with zod); the webhook is createPaymentWebhookRoute (the signature is the proof)
-- Stripe: createStripePaymentProvider({ secretKey, webhookSecret, … }) on API 2026-12-16 (Checkout's allowed_payment_method_types: the methods must be on in the Stripe Dashboard); idempotency keys per checkout, refund and customer
-- Tests: createTestPaymentDatabase() (PGlite), createMemoryPaymentProvider() (pay, settle, expire, dispute… as signed webhooks), TEST_PAYMENT_OPTIONS (EUR, Lisbon), TEST_PAYMENT_SCHEDULE
+Payments for web applications: payment requests by percentage or amount, payment schedules, payments by method,
+allocations, refunds, disputes and credits, behind a provider interface with a Stripe adapter (cards, MB WAY,
+Multibanco, bank transfer) and webhooks verified by signature and handled once per event.
+
+- **Generic:** nothing names a company. The company's rules are `PaymentOptions` (currency, time zone, provider,
+  the methods offered, how numbers are made) and the schedules it passes: Luis Pires Decor's "50% to accept, the rest
+  before collection or delivery" is `TEST_PAYMENT_SCHEDULE`, one configuration among any.
+- **Money** is `@sharadox/money-web-library`'s `Money` (whole minor units and a currency): shares split to the cent
+  (`splitMoney`), payments placed in order (`allocatePayment`). Never a float.
+- **The Database rules:** Postgres tables built with `@sharadox/database-web-library`'s helpers: UUIDv7 ids, the audit
+  columns on every table, one table per type (a request's kind, a payment's method and source), presence tables for
+  facts (sent, canceled, refund succeeded…), and triggers that refuse at commit what money can't do (placing more than
+  a payment brought or a request asks, refunding more than was paid).
+- **No other domain library:** payers are party-web-library's Parties, files file-web-library's, schedule steps the
+  quotation's, all named by id only (`PAYMENT_OUTSIDE_REFERENCES`); the application composing them adds the foreign
+  keys. Invoices, gates, commissions and emails are the application's: every change calls the injected `onEvent` in
+  its own transaction.
+- **Agent-first:** every action is a declared operation (`createPaymentOperations`) with zod schemas; the webhook is a
+  route handler proven by the provider's signature.
+- **Screens:** a request's card (the client's payment page, with Pay per method), the Payment Requests and Payments Received
+  sections (staff: add, send, cancel, record, refund), in English and Portuguese, made of
+  `@sharadox/interface-web-library`'s pieces.
+
+## Configuration
+
+Where the tables go is given to `migratePayment`:
+
+| Option       | Default                       | Meaning                                                       |
+| ------------ | ----------------------------- | ------------------------------------------------------------- |
+| `schema`     | `platform`                    | The schema of the tables (made when missing)                  |
+| `actorTable` | `account.application_account` | Whoever acts, which the audit columns `created_by`… reference |
+
+Give the same options every time: the migrations are checksummed and recorded in `<schema>.payment_migration`. Who acts
+is the transaction setting `<schema>.actor` (account-web-library's `asActor` sets it); unset means a system job. The
+functions run with the schema first in the connection's search path (`createDatabase({ schema: "platform" })`).
+
+The functions take `PaymentOptions`:
+
+```ts
+import { createStripePaymentProvider } from "@sharadox/payment-web-library/stripe-payment-provider";
+import {
+  PORTUGAL_PAYMENT_METHOD_OFFERS,
+  selectPaymentMethods,
+} from "@sharadox/payment-web-library/payment-method-select";
+
+const options: PaymentOptions = {
+  currency: "EUR",
+  timeZone: "Europe/Lisbon",
+  provider: createStripePaymentProvider({
+    secretKey: process.env.STRIPE_SECRET_KEY!,
+    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET!,
+  }),
+  branch: process.env.VERCEL_GIT_COMMIT_REF, // ignore other deployments' events on a shared Stripe account
+  methods: (amount, payer) => selectPaymentMethods(amount, payer, PORTUGAL_PAYMENT_METHOD_OFFERS),
+  readPayer: async (transaction, partyId) => ({ partyId, kind: "consumer", name: "…", email: "…" }), // the Parties
+  onEvent: async (event, transaction) => {
+    // "payment-request-paid": issue the invoice, open the gate, earn the referral's commission…
+  },
+};
+```
+
+## Example
+
+```ts
+import { migratePayment } from "@sharadox/payment-web-library/payment-migrate";
+import { createScheduledPaymentRequests } from "@sharadox/payment-web-library/payment-request-schedule";
+import { sendPaymentRequest } from "@sharadox/payment-web-library/payment-request-send";
+import { createCheckout } from "@sharadox/payment-web-library/checkout-create";
+import { createPaymentWebhookRoute } from "@sharadox/payment-web-library/payment-webhook-route";
+
+await migratePayment(database); // a deploy step
+
+// A quotation of 885,31 € is accepted: 50% now (opens the start), the rest before the delivery.
+const steps = [
+  { key: "deposit", basisPoints: 5000, when: "acceptance", gate: "start" },
+  { key: "remaining", basisPoints: 5000, when: "before-delivery", gate: "delivery" },
+] as const;
+const [deposit] = await createScheduledPaymentRequests(
+  database,
+  {
+    payerPartyId,
+    total: { amount: 88_531, currency: "EUR" },
+    steps,
+    dueDate: "2027-03-01",
+    dueDates: { deposit: "2027-01-08" },
+  },
+  options,
+); // 442,66 € and 442,65 €
+await sendPaymentRequest(database, { paymentRequestId: deposit!.id, fileId: pdfFileId }, options);
+
+// The client presses Pay with MB WAY on the payment page.
+const { url } = await createCheckout(
+  database,
+  { paymentRequestId: deposit!.id, method: "mb-way", locale: "pt", successUrl, cancelUrl },
+  options,
+);
+// … redirect to url; Stripe calls the webhook when the money arrives:
+export const POST = createPaymentWebhookRoute({ database, options }); // src/app/api/stripe/webhook/route.ts
+```
+
+## States
+
+A request is `draft` until sent; then `sent`, `overdue` (past its due day in the company's time zone while owing),
+`partly-paid`, or `paid` once its allocations (what was paid toward it, refunds aside) reach its amount; `canceled` (with a reason) only while
+nothing is on it. A payment brings an amount by a method and is placed on requests (allocations); what isn't placed
+is its credit, placed later or refunded. A refund gives back the unplaced money first, then the latest allocations,
+and the requests they covered stay paid: a refund never reopens a request nor closes again a gate its payment
+opened; the request's `refunded` shows what was given back (the card shows "Refunded · €20.00" beside "Paid", and no
+Pay button). Through the provider a refund is `pending` until the provider confirms
+(`succeeded` or `failed`). A checkout is `open`, `in-progress` (a Multibanco voucher or a transfer on its way),
+`paid`, `failed` or `expired`.
+
+## Tables
+
+All in the schema given, each with `id` (UUIDv7) and `created_at`, `created_by`, `last_updated_at`, `last_updated_by`.
+
+| Table                                                                          | Columns                                                                             | Rule                                                                      |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `payment_request`                                                              | `payer_party_id`, `number` (unique on `lower`), `amount` (> 0), `due_date`          | `payer_party_id` keyed by the application                                 |
+| `payment_request_percentage` / `_fixed`                                        | `basis_points`, `base_amount` / nothing                                             | Exactly one per request                                                   |
+| `payment_request_step`                                                         | `payment_schedule_step_id` (unique)                                                 | The quotation's step it bills, keyed by the application                   |
+| `payment_request_gate_start` / `_gate_delivery`                                | `payment_request_id` (unique)                                                       | Paid, it opens the start or the delivery (`onEvent`)                      |
+| `payment_request_sent` / `_canceled` / `_file`                                 | `payment_request_id`; `reason_text` (1–2,000); `file_id`                            | No allocation on a canceled request                                       |
+| `payment`                                                                      | `payer_party_id`, `amount` (> 0), `received_at`                                     |                                                                           |
+| `payment_card`, `_mb_way`, `_multibanco`, `_bank_transfer`, `_cash`, `_credit` | `payment_id` (unique)                                                               | Exactly one method                                                        |
+| `payment_stripe` / `payment_manual`                                            | `stripe_payment_intent_id` (unique), `stripe_checkout_session_id` / `reference`     | Exactly one source                                                        |
+| `payment_allocation`                                                           | `payment_id`, `payment_request_id` (unique pair), `amount` (> 0)                    | Never more than the payment brought, net of refunds, nor the request asks |
+| `refund`                                                                       | `payment_id` **RESTRICT**, `amount`, `reason_text`                                  | Never more than the payment brought                                       |
+| `refund_stripe`, `refund_succeeded` / `refund_failed`                          | `stripe_refund_id` (unique); `refund_id`                                            | At most one outcome                                                       |
+| `refund_allocation`                                                            | `refund_id`, `payment_allocation_id`, `amount`                                      | What each allocation gave back                                            |
+| `dispute`, `dispute_won` / `dispute_lost`                                      | `payment_id`, `stripe_dispute_id` (unique), `amount`                                | At most one outcome                                                       |
+| `checkout`, `checkout_completed` / `_expired` / `_failed`                      | `payment_request_id`, `stripe_checkout_session_id` (unique), `amount`, `expires_at` | Failed only once completed                                                |
+| `provider_event`                                                               | `provider_identifier`, `event_id` (unique pair)                                     | Each event handled once; swept after 90 days                              |
+| `stripe_customer`                                                              | `party_id` (unique), `stripe_customer_id` (unique)                                  | Kept for bank transfers (a customer balance)                              |
+
+## API
+
+Each export has its own entry point (`@sharadox/payment-web-library/<name>`). Functions take a
+`Kysely<PaymentDatabase>` and throw `PaymentRefusal` (with a `reason`) when they refuse; anything else thrown is a
+crash. Each runs in the caller's transaction when given one.
+
+### Database
+
+- **`payment-migration`** `createPaymentMigrations(options?)` → `Migration[]`; `PAYMENT_MIGRATION_TABLE`
+  (`payment_migration`); `PAYMENT_TABLES`; `PAYMENT_OUTSIDE_REFERENCES`.
+- **`payment-migrate`** `migratePayment(database, options?)` → names applied.
+- **`payment-database`** (types) `PaymentDatabase` and each table's row type.
+- **`test-payment-database`** `createTestPaymentDatabase()` → `{ database, close, createActor }` (PGlite, migrated).
+
+### Payment requests
+
+- **`payment-request-create`** `createPaymentRequest(database, { payerPartyId, dueDate, amount | percentage, number?, gates? }, options)` → `PaymentRequest` (a draft).
+- **`payment-request-schedule`** `createScheduledPaymentRequests(database, { payerPartyId, total, steps, dueDate, dueDates? }, options)` → `PaymentRequest[]`.
+- **`payment-schedule-plan`** `planPaymentSchedule(total, steps)` → each step's amount, split to the cent (the last takes the rest).
+- **`payment-request-update`** `updatePaymentRequest(database, { paymentRequestId, amount? | percentage?, dueDate? }, options)`.
+- **`payment-request-send`** `sendPaymentRequest(database, { paymentRequestId, fileId? }, options)`.
+- **`payment-request-cancel`** `cancelPaymentRequest(database, { paymentRequestId, reason }, options)`.
+- **`payment-request-read`** `readPaymentRequest(database, { paymentRequestId }, options)` → `PaymentRequest | undefined`.
+- **`payment-request-list`** `listPaymentRequests(database, { payerPartyId?, paymentRequestIds?, state?, cursor?, limit? }, options)` → `{ items, nextCursor }`, soonest due first.
+
+### Payments and refunds
+
+- **`payment-record`** `recordPayment(database, { payerPartyId, amount, method, reference, receivedAt?, allocations? | paymentRequestIds? }, options)` → `Payment` (money received by hand).
+- **`payment-allocate`** `allocatePaymentToRequests(database, { paymentId, allocations | paymentRequestIds }, options)` → `Payment`.
+- **`payment-read`** `readPayment(database, { paymentId }, options)`; **`payment-list`** `listPayments(database, { payerPartyId?, paymentRequestId?, cursor?, limit? }, options)`, the latest first.
+- **`refund-create`** `refundPayment(database, { paymentId, amount, reason }, options)` → `Refund` (through the provider for a payment made through it).
+
+### Checkouts, providers and webhooks
+
+- **`payment-method-select`** `selectPaymentMethods(amount, payer, offers)` → the methods offered (the first offer
+  that fits, within Stripe's limits); `DEFAULT_PAYMENT_METHOD_OFFERS` (card), `PORTUGAL_PAYMENT_METHOD_OFFERS`.
+- **`checkout-create`** `createCheckout(database, { paymentRequestId, method?, locale, successUrl, cancelUrl }, options)` → `{ checkout, url, methods }`.
+- **`checkout-query`** `readCheckouts(database, { checkoutIds } | { paymentRequestId }, currency)`.
+- **`payment-provider`** (types) `PaymentProvider` { `identifier`, `createCheckoutSession`, `createRefund`,
+  `createCustomer`, `readEvent` } and `ProviderEvent`, `ProviderChange`.
+- **`stripe-payment-provider`** `createStripePaymentProvider({ secretKey, webhookSecret, checkoutMinutes? (30–1440, 60), bankTransferCountry? ("PT"), signatureTolerance? (300 s), now?, fetch? })`; `STRIPE_METHOD_TYPES`.
+- **`memory-payment-provider`** `createMemoryPaymentProvider({ secret?, baseUrl?, now?, refundState? })`: the same
+  interface in memory, with `pay`, `settle`, `expire`, `updateRefund`, `dispute`, `closeDispute` answering signed
+  webhooks (`MEMORY_SIGNATURE_HEADER`), for tests and development without keys.
+- **`provider-event-handle`** `handleProviderEvent(database, event, options)` → `"handled" | "duplicate" | "ignored"`.
+- **`payment-webhook-route`** `createPaymentWebhookRoute({ database, options })` → `(request) => Response` (200, 400 for
+  a bad signature, 503 to be sent again).
+- **`provider-event-sweep`** `sweepProviderEvents(database, { now, days? })` (a daily job; `PROVIDER_EVENT_KEPT_DAYS` 90).
+- **`payment-signature-error`** `PaymentSignatureError`, `isPaymentSignatureError` (by the error's `name`, so another bundled copy's class is recognized too).
+
+### Operations, words and screens
+
+- **`payment-operation`** `createPaymentOperations(options)`: `payment-request-list`, `-read`, `-create`, `-schedule`,
+  `-update`, `-send`, `-cancel`, `-checkout-create`, `-checkout-list`, `payment-list`, `-read`, `-record`, `-allocate`,
+  `-refund`, each `{ name, way, description, input, output, run }`.
+- **`payment-words`** `PAYMENT_WORDS`, `say`, `explainPaymentRefusal`, `stateWords`, `methodWords`,
+  `refundStateWords`, `formatDay`, `dateFieldWords`, `PAYMENT_LOCALE_TAGS`; **`payment-tone`** `PAYMENT_REQUEST_TONE`,
+  `REFUND_TONE`.
+- **`payment-request-card`** `<PaymentRequestCard locale request? methods? onPay? navigate? onSend? onCancel? title? />`.
+  Without `request`, its pending look (skeletons, no actions), for a caller's own `Suspense` fallback.
+- **`payment-request-section`** `<PaymentRequestSection locale currency today requests … onCreate? />` (Add Request's
+  form stays open while the server answers; refused, it stays as typed, the refusal on its field). A sub-section
+  (interface `Section` level 3) with no card around it: Add Request in its heading's row, each request a bare row.
+- **`payment-section`** `<PaymentSection locale currency timeZone? payments requests? payers? defaultPayerPartyId? recordMethods? onRecord? onRefund? />` (each payment's day on the company's clock, `timeZone`, `UTC` unless told, so the server's draw hydrates as is; Refund's form stays open while the server answers; refused, it stays as typed, the
+  refusal on its field). A sub-section with no card around it, Record Payment in its heading's row.
+  Record Payment asks, when `payers` (`{ partyId, name }[]`) are given, who paid (`defaultPayerPartyId`, else the first)
+  and sends `payerPartyId` in `onRecord`'s record; it then offers only the chosen payer's `requests` (each may carry its
+  `payerPartyId`) and those without one. It offers every method (`PAYMENT_METHODS`, cash first) unless
+  `recordMethods` says otherwise. An amount or reference that can't be sent keeps the form open with its error; a
+  refused record goes from the list with an error notification, and the form opens again as typed, the refusal beside
+  its field (amount, method, reference, request, payer) or at the form's end.
+- **`payment-refusal`** `PaymentRefusal`, `isPaymentRefusal`; **`payment`** the constants and types.
+
+## Events
+
+`onEvent` receives ids only: `payment-request-created`, `-updated`, `-sent`, `-canceled`, `-paid` (its allocations,
+refunds aside, reached its amount), `-reopened` (its amount was raised above what was paid; never a refund), `payment-recorded` (by hand),
+`payment-allocated`, `refund-created`, `-succeeded`, `-failed`, `dispute-created`, `-won`, `-lost`,
+`checkout-created`, `-completed` (the money arrived through the provider), `-expired`, `-failed`. A lost dispute
+doesn't reopen a request by itself: staff decide (refund, or record the money again).
+
+## Stripe
+
+Checkout Sessions with `allowed_payment_method_types` (API `2026-12-16`): card, `mb_way`, `multibanco` and
+`customer_balance` (an EU bank transfer to the customer's virtual IBAN); each method must be turned on in the Stripe
+Dashboard. Adaptive Pricing is turned off in every session (`adaptive_pricing: { enabled: false }`), so the payer
+pays in the request's currency (euros), never a converted amount. Every session carries the checkout, request and branch in its metadata; every call an idempotency key
+(`checkout-<id>`, `refund-<id>`, `customer-<party id>`). The webhook reads `checkout.session.completed`,
+`.async_payment_succeeded`, `.async_payment_failed`, `.expired`, `payment_intent.succeeded`, `.processing`,
+`.payment_failed`, `charge.refunded`, `refund.updated`, `refund.failed`, `charge.dispute.created` and `.closed`; any
+other event is answered and ignored.
+
+## Install
+
+```sh
+pnpm add @sharadox/payment-web-library
+```
+
+## API
+
+Each export in a line: its signature and the first sentence of its JSDoc. Its properties, examples and the rest of its words: https://sharadox.com/en/documentation/payment-web-library.
+
+### `@sharadox/payment-web-library/checkout-create`
+
+- `createCheckout(database: Kysely<PaymentDatabase>, properties: CheckoutCreateInput, options: PaymentOptions): Promise<CheckoutCreated>`: Makes a provider checkout for what a sent request still owes (each Pay press makes a fresh one, as they expire within a day): the methods offered for that amount and payer (`options.methods`), or only the one picked; a customer at the provider for bank transfers (kept per payer); our ids and the branch in its metadata.
+- `interface CheckoutCreateInput`: A press of Pay on a request's page.
+- `interface CheckoutCreated`: The checkout made, and where to send the payer.
+
+### `@sharadox/payment-web-library/checkout-query`
+
+- `readCheckouts(database: Kysely<PaymentDatabase>, properties: { checkoutIds?: readonly string[]; paymentRequestId?: string }, currency: string): Promise<Checkout[]>`: Reads checkouts by id (or every checkout of a request, newest first), with their states.
+
+### `@sharadox/payment-web-library/memory-payment-provider`
+
+- `MEMORY_SIGNATURE_HEADER: "memory-signature"`: The header carrying a memory webhook's signature.
+- `createMemoryPaymentProvider(properties?: MemoryPaymentProviderOptions): MemoryPaymentProvider`: A payment provider in memory (`MemoryPaymentProvider`): checkouts, refunds and customers kept in lists, and signed webhooks made on demand (`pay`, `settle`, `expire`, `updateRefund`, `dispute`, `closeDispute`), for tests and for development without a provider account.
+- `interface MemoryPaymentProviderOptions`: How the memory provider behaves.
+- `interface MemoryCheckoutSession`: A checkout session the memory provider made, with what it was asked.
+- `interface MemoryWebhook`: A webhook as the provider would send it: the raw body and its headers (the signature).
+- `interface MemoryPaymentProvider extends PaymentProvider`: The memory provider: a stand-in for Stripe in tests and on development without keys.
+
+### `@sharadox/payment-web-library/payment`
+
+- `PAYMENT_METHODS: readonly ["card", "mb-way", "multibanco", "bank-transfer", "cash", "credit"]`: Every payment method.
+- `ONLINE_PAYMENT_METHODS: readonly ["card", "mb-way", "multibanco", "bank-transfer"]`: The methods a provider's checkout offers.
+- `PAYMENT_REQUEST_STATES: readonly ["draft", "sent", "overdue", "partly-paid", "paid", "canceled"]`: Every state of a payment request, in the order of its life.
+- `REFUND_STATES: readonly ["pending", "succeeded", "failed"]`: Every state of a refund.
+- `DISPUTE_STATES: readonly ["open", "won", "lost"]`: Every state of a dispute.
+- `CHECKOUT_STATES: readonly ["open", "in-progress", "paid", "failed", "expired"]`: Every state of a checkout.
+- `REASON_MAXIMUM_LENGTH: 2000`: The longest reason (a cancelation, a refund).
+- `REFERENCE_MAXIMUM_LENGTH: 200`: The longest reference of a payment recorded by hand.
+- `type PaymentMethod = "card" | "mb-way" | "multibanco" | "bank-transfer" | "cash" | "credit"`: How money came: `card`, `mb-way`, `multibanco`, `bank-transfer` (online through a provider, or a transfer to the company's own account recorded by hand), `cash`, or `credit` (a referrer's credit used, recorded by hand).
+- `type OnlinePaymentMethod = "card" | "mb-way" | "multibanco" | "bank-transfer"`: The methods a provider's checkout offers.
+- `type PayerKind = "consumer" | "business"`: Who pays, as payment methods see it: a `consumer` (a person without a tax number on the invoice) or a `business` (a company, or anyone invoiced with a tax number).
+- `type PaymentGate = "start" | "delivery"`: What a request's payment unblocks in the application: the work's start, or the delivery.
+- `type PaymentRequestState = "draft" | "sent" | "overdue" | "partly-paid" | "paid" | "canceled"`: Where a payment request is, from its facts and money: `canceled`, `paid` (what was paid toward it reaches its amount; a refund never reopens it), `partly-paid`, `overdue` (sent, unpaid, its due date before today in the company's time zone), `sent`, or `draft`.
+- `type PaymentRequestKind = { type: "fixed" } | { type: "percentage"; basisPoints: number; baseAmount: Money }`: How a request's amount was set: a fixed amount, or a percentage of a total frozen when it was made.
+- `interface PaymentRequest`: What is asked of a payer, by a date.
+- `type PaymentSource = { type: "stripe"; paymentIntentId: string; checkoutSessionId: string } | { type: "manual"; reference: string }`: How a payment was recorded: through Stripe (a Checkout Session's payment), or by hand (with a reference).
+- `interface PaymentAllocation`: Part of a payment covering a request.
+- `type RefundState = "pending" | "succeeded" | "failed"`: Where a refund is: asked of the provider (`pending`), `succeeded` or `failed`.
+- `interface Refund`: Money given back from a payment.
+- `type DisputeState = "open" | "won" | "lost"`: Where a dispute (a chargeback) is: `open`, `won` or `lost`.
+- `interface Dispute`: A chargeback the payer's bank opened on a payment.
+- `interface Payment`: Money received.
+- `type CheckoutState = "open" | "in-progress" | "paid" | "failed" | "expired"`: Where a checkout is: `open` (the payer may still pay), `in-progress` (completed, money on its way), `paid`, `failed` or `expired`.
+- `interface Checkout`: One press of Pay: a provider's checkout for what was owed then.
+- `interface Payer`: The payer of a request, as a checkout needs them (read by the application from its Parties).
+- `type PaymentEventName = "payment-request-created" | "payment-request-updated" | "payment-request-sent" | "payment-request-canceled" | "payment-request-paid" | "payment-request-reopened…`: What happened (past tense), for the application to act on: invoices, gates, commissions, emails, caches.
+- `interface PaymentEvent`: An event and the ids of what it is about.
+- `interface PaymentOptions`: What the payment functions are given: the company's currency and time zone, the clock, the provider, the events.
+
+### `@sharadox/payment-web-library/payment-allocate`
+
+- `allocatePaymentToRequests(database: Kysely<PaymentDatabase>, properties: { paymentId: string } & PaymentPlacement, options: PaymentOptions): Promise<Payment>`: Places what a payment still has unallocated (an overpayment, money recorded before its request existed) on requests: the amounts given, or the requests in order, each filled to what it owes.
+
+### `@sharadox/payment-web-library/payment-database`
+
+- `interface AuditColumns`: The four audit columns every table has, kept by the audit trigger.
+- `interface Row extends AuditColumns`: A row's own id: a UUIDv7 the database makes unless given.
+- `type AmountColumn = ColumnType<string | number | bigint, number, number>`: Whole cents in a `bigint` column: Postgres drivers read it back as text or a number (always read with `Number()`), and take a number.
+- `type DayColumn = ColumnType<Date | string, string, string>`: A day (`yyyy-mm-dd`).
+- `interface PaymentRequestTable extends Row`: A row's own id: a UUIDv7 the database makes unless given.
+- `interface PaymentRequestMark extends Row`: A table holding nothing but the payment request it marks (a kind, a gate or a fact).
+- `interface PaymentRequestPercentageTable extends PaymentRequestMark`: A table holding nothing but the payment request it marks (a kind, a gate or a fact).
+- `interface PaymentRequestStepTable extends PaymentRequestMark`: A table holding nothing but the payment request it marks (a kind, a gate or a fact).
+- `interface PaymentRequestCanceledTable extends PaymentRequestMark`: A table holding nothing but the payment request it marks (a kind, a gate or a fact).
+- `interface PaymentRequestFileTable extends PaymentRequestMark`: A table holding nothing but the payment request it marks (a kind, a gate or a fact).
+- `interface PaymentTable extends Row`: A row's own id: a UUIDv7 the database makes unless given.
+- `interface PaymentMark extends Row`: A table holding nothing but the payment it marks (its method, or how it was recorded).
+- `interface PaymentStripeTable extends PaymentMark`: A table holding nothing but the payment it marks (its method, or how it was recorded).
+- `interface PaymentManualTable extends PaymentMark`: A table holding nothing but the payment it marks (its method, or how it was recorded).
+- `interface PaymentAllocationTable extends PaymentMark`: A table holding nothing but the payment it marks (its method, or how it was recorded).
+- `interface RefundTable extends PaymentMark`: A table holding nothing but the payment it marks (its method, or how it was recorded).
+- `interface RefundMark extends Row`: A table holding nothing but the refund it marks (a fact).
+- `interface RefundStripeTable extends RefundMark`: A table holding nothing but the refund it marks (a fact).
+- `interface RefundAllocationTable extends RefundMark`: A table holding nothing but the refund it marks (a fact).
+- `interface DisputeTable extends PaymentMark`: A table holding nothing but the payment it marks (its method, or how it was recorded).
+- `interface DisputeMark extends Row`: A row's own id: a UUIDv7 the database makes unless given.
+- `interface CheckoutTable extends Row`: A row's own id: a UUIDv7 the database makes unless given.
+- `interface CheckoutMark extends Row`: A row's own id: a UUIDv7 the database makes unless given.
+- `interface ProviderEventTable extends Row`: A row's own id: a UUIDv7 the database makes unless given.
+- `interface StripeCustomerTable extends Row`: A row's own id: a UUIDv7 the database makes unless given.
+- `interface PaymentDatabase`: The payment tables, as Kysely sees them (the schema first in the search path).
+
+### `@sharadox/payment-web-library/payment-list`
+
+- `listPayments(database: Kysely<PaymentDatabase>, properties: PaymentListInput, options: Pick<PaymentOptions, "currency">): Promise<Page<Payment>>`: One page of payments, the latest received first: a payer's, or those covering a request, at most `limit` (100), after `cursor`.
+- `interface PaymentListInput extends PageInput`: Which payments to list: a payer's, or those covering a request; a page at a time.
+
+### `@sharadox/payment-web-library/payment-method-select`
+
+- `DEFAULT_PAYMENT_METHOD_OFFERS: readonly PaymentMethodOffer[]`: Cards only, for any amount and payer: what is offered unless a company says otherwise.
+- `PORTUGAL_PAYMENT_METHOD_OFFERS: readonly PaymentMethodOffer[]`: Portugal's sensible offers through Stripe (Luis Pires Decor's): up to €1,000 a consumer gets cards, MB WAY and Multibanco; above it, or a business, a bank transfer first (0.5%, at most €5) and then cards, as Multibanco's 2.95% would cost too much and MB WAY is for consumers only.
+- `selectPaymentMethods(amount: Money, payer: PayerKind, offers: readonly PaymentMethodOffer[]): OnlinePaymentMethod[]`: The payment methods offered for an amount and a payer (the plan's `methodsFor`): the methods of the first offer that fits, in its order, keeping those the provider takes for it (cards from half a unit; MB WAY for consumers, €0.50 to €5,000; Multibanco €0.50 to €99,999; bank transfers in euros).
+- `interface PaymentMethodOffer`: Methods offered when an amount and a payer fit: a payer kind (any unless told), and amounts in minor units from `minimum` to `maximum` (both included; no bound unless told).
+
+### `@sharadox/payment-web-library/payment-migrate`
+
+- `migratePayment(database: Kysely<Schema>, options?: PaymentMigrationOptions): Promise<string[]>`: Brings the payment tables up to date in their schema (`platform` unless told; made when missing): forward only, in one transaction behind a lock, refusing an edited or removed migration, recorded in `<schema>.payment_migration`.
+
+### `@sharadox/payment-web-library/payment-migration`
+
+- `PAYMENT_MIGRATION_TABLE: "payment_migration"`: The table that records which payment migrations a database has applied, in the payments' schema.
+- `PAYMENT_TABLES: readonly ["payment_request", "payment_request_percentage", "payment_request_fixed", "payment_request_step", "payment_request_gate_start", "payment_request_gate_…`: Every table the payment migrations make (besides the migration records).
+- `PAYMENT_OUTSIDE_REFERENCES: readonly PaymentOutsideReference[]`: The columns naming another library's things by id, without a foreign key, so this library depends on no other domain library: an application composing them (the platform's link migrations) adds the keys, `RESTRICT` for the payers (a party can't go while it has requests or payments) and for a request's file (the file is deleted first).
+- `createPaymentMigrations(properties?: PaymentMigrationOptions): Migration[]`: payment-web-library's migrations, forward only, for `migrate` (or `migratePayment`, which runs them in the right schema): the payment tables in `schema` (`platform` unless told) with the audit columns referencing `actorTable` (`account.application_account`), the actor setting being `<schema>.actor`.
+- `interface PaymentMigrationOptions`: Where payment-web-library's tables go, and whom their audit columns name.
+- `interface PaymentOutsideReference`: A column naming a thing of another library, which an application composing both may give a foreign key.
+
+### `@sharadox/payment-web-library/payment-operation`
+
+- `createPaymentOperations(options: PaymentOptions): { payment-request-list; payment-request-read; payment-request-create; payment-request-schedule; payment-request-update; payment-request-send; payment-request-cancel; payment-request-checkout-create; … 6 more }`: The payment operations, each declared once for an application's operation registry (its API routes, server actions, OpenAPI and `llms.txt`): `payment-request-*` (list, read, create, schedule, update, send, cancel, checkout-create, checkout-list) and `payment-*` (list, read, record, allocate, refund).
+- `type PaymentOperationWay = "create" | "read" | "write" | "delete"`: The four ways of an Action in the account system.
+- `interface PaymentOperation`: One operation an API (and an agent) can call, declared once: its name (`<object>-<verb>`, served at `/api/<object>/<verb>`), the way of the Action it needs (the application picks the Action: `payment-request`, `payment`, or a client's `own-work` for paying their own request), what it does, its input and output schemas, and what runs it with the parsed input.
+
+### `@sharadox/payment-web-library/payment-place`
+
+- `insertPayment(transaction: Kysely<PaymentDatabase>, row: PaymentRow): Promise<string>`: Writes a payment with its method and source (Stripe's ids, or a reference typed by hand), returning its id.
+- `placePayment(transaction: Kysely<PaymentDatabase>, paymentId: string, available: Money, placement: PaymentPlacement, options: PaymentOptions): Promise<string[]>`: Places up to `available` of a payment on requests: the amounts given, or the requests in order, each filled to what it owes (canceled ones skipped).
+- `type PaymentPlacement = { allocations: readonly { paymentRequestId: string; amount: Money }[] } | { paymentRequestIds: readonly string[] }`: Where a payment's money goes: given amounts on given requests, or requests in order, each filled to what it owes.
+- `interface PaymentRow`: A payment to write.
+
+### `@sharadox/payment-web-library/payment-provider`
+
+- `interface CheckoutSessionInput`: What a checkout asks the provider for: what is owed on a request, the methods offered, where to go after.
+- `interface CheckoutSession`: A provider's checkout: where to send the payer, and until when it works.
+- `interface RefundInput`: A refund asked of the provider.
+- `interface ProviderRefund`: The provider's refund, as it answered.
+- `interface CustomerInput`: A payer made known to the provider (for bank transfers).
+- `type ProviderChange = { type: "payment-succeeded"; checkoutId: string; paymentIntentId: string; amount: Money; method: OnlinePaymentMethod; receivedAt: Date } | { type: "payment-proc…`: What a provider's event changes, in this library's words: - `payment-succeeded`: money received for a checkout (by card, MB WAY, Multibanco or bank transfer); - `payment-processing`: a checkout completed with the money on its way (a Multibanco voucher, a transfer); - `payment-failed`: a completed checkout's money never came; `checkout-expired`: a checkout ended unused; - `refund-updated`: a refund's state (made here, or at the provider's dashboard); - `dispute-created`, `dispute-closed`: a chargeback, and how it ended.
+- `interface ProviderEvent`: A provider's event, verified and read.
+- `interface PaymentProvider`: A payment provider: Stripe (`createStripePaymentProvider`), the memory one for tests (`createMemoryPaymentProvider`), or another written to this interface (ifthenpay, later).
+
+### `@sharadox/payment-web-library/payment-query`
+
+- `PAYMENT_METHOD_TABLES: { card; mb-way; multibanco; bank-transfer; cash; credit }`: Each method's table.
+- `selectPayments(database: Kysely<PaymentDatabase>): SelectQueryBuilder<{ payment_request: PaymentRequestTable; payment_request_percentage: PaymentRequestPercentageTable; payment_request_fixed: PaymentRequestMark;…`: The query every payment read starts from (without its allocations, refunds and disputes), to filter and order further.
+- `readPaymentsById(database: Kysely<PaymentDatabase>, ids: readonly string[], currency: string): Promise<Payment[]>`: Reads payments by id, with their allocations, refunds and disputes, in the order asked (missing ones left out).
+- `lockPayment(transaction: Kysely<PaymentDatabase>, id: string, currency: string): Promise<Payment>`: Locks a payment for the rest of the transaction and reads it.
+
+### `@sharadox/payment-web-library/payment-read`
+
+- `readPayment(database: Kysely<PaymentDatabase>, properties: { paymentId: string }, options: Pick<PaymentOptions, "currency">): Promise<Payment | undefined>`: Reads one payment with its method, source, allocations, refunds and disputes; undefined when there is none.
+
+### `@sharadox/payment-web-library/payment-record`
+
+- `recordPayment(database: Kysely<PaymentDatabase>, input: PaymentRecordInput, options: PaymentOptions): Promise<Payment>`: Records money received by hand (cash, a transfer to the company's own account, a referrer's credit used), and places it on requests: the amounts given, or the requests in order (the application passes a job's open requests, oldest first, by default), each filled to what it owes; what is left stays unallocated.
+- `type PaymentRecordInput = { payerPartyId: string; amount: Money; method: PaymentMethod; reference: string; receivedAt?: Date } & (PaymentPlacement | { allocations?: undefined; paymentReq…`: Money received outside the provider, recorded by Finance (cash, a transfer to the company's account, a credit used).
+
+### `@sharadox/payment-web-library/payment-refusal`
+
+- `class PaymentRefusal extends Error`: What a payment function throws when it refuses: an expected answer for the caller (an API's 400 or 409, a screen's notification), never a crash.
+- `isPaymentRefusal(error: unknown): error is PaymentRefusal`: Whether something thrown is a `PaymentRefusal`.
+- `type PaymentRefusalReason = "payment-request-missing" | "payment-missing" | "refund-missing" | "checkout-missing" | "amount-invalid" | "basis-points-invalid" | "date-invalid" | "reason-inv…`: Why a payment function refused (a reason key; words for it come from `PAYMENT_WORDS` or the application): - `payment-request-missing`, `payment-missing`, `refund-missing`, `checkout-missing`: no such thing; - `amount-invalid`, `basis-points-invalid`, `date-invalid`, `reason-invalid`, `reference-invalid`, `number-invalid`, `schedule-invalid`, `method-invalid`: a value that isn't one (an amount that isn't whole cents above zero or is in another currency, percentages of a schedule not adding up to 100%); - `number-taken`: another request has that number; - `payment-request-canceled`: the request is canceled; `payment-request-sent`: it was sent already; `payment-request-not-sent`: it isn't sent yet (nothing to pay); `payment-request-paid`: nothing is owed; `payment-request-allocated`: money is on it (refund or move it first); `amount-below-paid`: less than it holds; - `allocation-too-large`: more than the payment has unplaced, or the request owes; - `refund-too-large`: more than the payment has left to give back; - `method-unavailable`: the method isn't offered for this amount and payer; - `provider-missing`: the options have no provider, or none that made this payment; - `payer-missing`: the options can't read the payer.
+
+### `@sharadox/payment-web-library/payment-request-cancel`
+
+- `cancelPaymentRequest(database: Kysely<PaymentDatabase>, properties: { paymentRequestId: string; reason: string }, options: PaymentOptions): Promise<PaymentRequest>`: Cancels a request, with why: nothing is owed on it any more.
+
+### `@sharadox/payment-web-library/payment-request-card`
+
+- `PaymentRequestCard(properties: PaymentRequestCardProperties): Element`: One payment request on a card: its state, amount (and share of a total), what is paid and still to pay, its due day, the gates it opens, "Payment in Progress" while a Multibanco voucher or a transfer is on its way; on the client's page a Pay button per method offered (the first the main one), which opens the provider's page; for staff, Mark Sent and Cancel Request (with a reason, only while nothing is paid), shown when their handlers are given.
+- `interface PaymentRequestCardProperties`
+
+### `@sharadox/payment-web-library/payment-request-create`
+
+- `createPaymentRequest(database: Kysely<PaymentDatabase>, input: PaymentRequestInput, options: PaymentOptions): Promise<PaymentRequest>`: Creates a payment request, a draft until it is sent: a fixed amount, or a percentage of a total (frozen now), due by a date, numbered, optionally made by a schedule step and unblocking gates.
+- `interface PaymentRequestInput`: A new payment request: a fixed `amount`, or a `percentage` of a total (its amount that share unless given).
+
+### `@sharadox/payment-web-library/payment-request-list`
+
+- `listPaymentRequests(database: Kysely<PaymentDatabase>, properties: PaymentRequestListInput, options: PaymentOptions): Promise<Page<PaymentRequest>>`: One page of payment requests, soonest due first: a payer's, some by id, in a state, at most `limit` (100), after `cursor`.
+- `interface PaymentRequestListInput extends PageInput`: Which requests to list: a payer's, some by id (a job's, for the application), in a state; a page at a time.
+
+### `@sharadox/payment-web-library/payment-request-query`
+
+- `HELD: RawBuilder<string>`: What the request's allocations hold, net of the refunds (not failed) given back from them (the migration's function).
+- `ALLOCATED: RawBuilder<string>`: What the payer paid toward the request: its allocations, before any refund.
+- `paymentRequestState(today: string): RawBuilder<PaymentRequestState>`: The request's state on a day (`yyyy-mm-dd`): canceled, paid, partly paid (by what was paid toward it, refunds aside), overdue (sent, unpaid, due before that day), sent, or draft.
+- `companyToday(options: Pick<PaymentOptions, "timeZone" | "now">): string`: Today in the company's time zone (`yyyy-mm-dd`), by the options' clock.
+- `selectPaymentRequests(database: Kysely<PaymentDatabase>, today: string): SelectQueryBuilder<PaymentDatabase, "payment_request", { id: string; number: string; amount: string | number | bigint; payerPartyId: string; dueDate: string; ba…`: The query every request read starts from, as `PaymentRequestRow`s on a day (for its overdue state), to filter and order further.
+- `toPaymentRequest(row: PaymentRequestRow, currency: string): PaymentRequest`: A row of `selectPaymentRequests` as a `PaymentRequest` in the company's currency.
+- `readPaymentRequestsById(database: Kysely<PaymentDatabase>, ids: readonly string[], options: PaymentOptions): Promise<PaymentRequest[]>`: Reads requests by id, in the order asked (missing ones left out).
+- `lockPaymentRequest(transaction: Kysely<PaymentDatabase>, id: string, options: PaymentOptions): Promise<PaymentRequest>`: Locks a request for the rest of the transaction (changes to it wait in line) and reads it.
+- `interface PaymentRequestRow`: A request as `selectPaymentRequests` reads it, before `toPaymentRequest`.
+
+### `@sharadox/payment-web-library/payment-request-read`
+
+- `readPaymentRequest(database: Kysely<PaymentDatabase>, properties: { paymentRequestId: string }, options: PaymentOptions): Promise<PaymentRequest | undefined>`: Reads one payment request with its state, what it holds and owes, and whether a payment is in progress; undefined when there is none.
+
+### `@sharadox/payment-web-library/payment-request-schedule`
+
+- `createScheduledPaymentRequests(database: Kysely<PaymentDatabase>, properties: ScheduledPaymentRequestInput, options: PaymentOptions): Promise<PaymentRequest[]>`: Creates a payment schedule's requests for a total, in one transaction: each step a percentage request of the total (the shares adding up to the cent, `planPaymentSchedule`), with its step and gate, as drafts.
+- `interface ScheduledPaymentRequestInput`: The requests of a payment schedule for a total (a quotation accepted).
+
+### `@sharadox/payment-web-library/payment-request-section`
+
+- `PaymentRequestSection(properties: PaymentRequestSectionProperties): Element`: The Payment Requests sub-section (interface `Section` level 3, no card around it): Add Request in its heading's row for staff (an amount and a due day), then one bare `PaymentRequestCard` row per request, soonest due first as listed, each with the actions given (Pay on the client's page; Mark Sent and Cancel Request for staff).
+- `interface PaymentRequestSectionProperties`
+
+### `@sharadox/payment-web-library/payment-request-send`
+
+- `sendPaymentRequest(database: Kysely<PaymentDatabase>, properties: { paymentRequestId: string; fileId?: string }, options: PaymentOptions): Promise<PaymentRequest>`: Marks a request sent, with the PDF sent (file-web-library's file, when there is one): it can be paid from now on.
+
+### `@sharadox/payment-web-library/payment-request-update`
+
+- `updatePaymentRequest(database: Kysely<PaymentDatabase>, properties: PaymentRequestUpdateInput, options: PaymentOptions): Promise<PaymentRequest>`: Changes a request's amount (fixed, or a percentage of a total) or due date: a draft freely, a sent one too (the remaining request after a change order; the application sends it again on `payment-request-updated`), never below what it already holds.
+- `interface PaymentRequestUpdateInput`: A change to a request: a fixed `amount`, or a `percentage` of a total (its amount that share unless `amount` is given too), and its due date.
+
+### `@sharadox/payment-web-library/payment-schedule-plan`
+
+- `planPaymentSchedule(total: Money, steps: readonly PaymentScheduleStep[]): PlannedPaymentRequest[]`: The requests a payment schedule asks for a total: each step's share (`splitMoney`, so they add up to the cent).
+- `type PaymentScheduleMoment = "acceptance" | "before-delivery" | "on-delivery"`: When a schedule's request is sent: at acceptance, before the delivery (the work done), or on delivery.
+- `interface PaymentScheduleStep`: One step of a company's payment schedule (its configuration's `paymentSchedule`).
+- `interface PlannedPaymentRequest extends PaymentScheduleStep`: A request a schedule asks for: its step, with its amount.
+
+### `@sharadox/payment-web-library/payment-section`
+
+- `PaymentSection(properties: PaymentSectionProperties): Element`: The Payments section (staff): Record Payment first (the payer, when `payers` are given, the default first; amount; method, every one unless `recordMethods` says otherwise; reference; and the request to place it on, the payer's own, or the oldest open ones first), then each payment with its amount, method, day, reference, where it is placed, what is not placed yet, its refunds and disputes, and Refund (an amount, the rest by default, and a reason) while anything is left to refund.
+- `interface PaymentSectionRecord`: A payment typed into Record Payment.
+- `interface PaymentSectionPayer`: A payer Record Payment offers.
+- `interface PaymentSectionProperties`
+
+### `@sharadox/payment-web-library/payment-signature-error`
+
+- `class PaymentSignatureError extends Error`: What a provider's `readEvent` throws when a webhook isn't signed by the provider (or the signature is too old): the route answers 400, and nothing is handled.
+- `isPaymentSignatureError(error: unknown): error is PaymentSignatureError`: Whether something thrown is a `PaymentSignatureError`: any Error-like object (a `message` string) named `PaymentSignatureError`, so it also recognizes another bundled copy's class (Next.js bundles pages and routes apart, and `instanceof` fails across copies).
+
+### `@sharadox/payment-web-library/payment-tone`
+
+- `PAYMENT_REQUEST_TONE: Record<PaymentRequestState, StatusTone>`: Each request state's tone, as a status badge's: a draft is neutral, sent is in progress, overdue is danger, partly paid is a warning, paid is a success, canceled is neutral.
+- `REFUND_TONE: Record<RefundState, StatusTone>`: Each refund state's tone: pending is in progress, refunded a success, failed danger.
+
+### `@sharadox/payment-web-library/payment-webhook-route`
+
+- `createPaymentWebhookRoute(properties: { database: Kysely<PaymentDatabase>; options: PaymentOptions }): (request: Request) => Promise<Response>`: The handler of the provider's webhook (`POST /api/stripe/webhook`; no Access: the provider's signature is the proof): reads the raw body, verifies and reads it with the options' provider, and handles it once (`handleProviderEvent`).
+
+### `@sharadox/payment-web-library/payment-words`
+
+- `PAYMENT_WORDS: { common; state; method; refundState; request; payment; date; refusal }`: Every word of the payment screens, in English and European Portuguese: Title Case for labels, buttons and headings (Portuguese with its small words in lowercase), sentences for the rest.
+- `PAYMENT_LOCALE_TAGS: Record<PaymentLocale, string>`: The language tags the screens format with (money, days).
+- `say(text: PaymentText, locale: PaymentLocale): string`: A text in a language.
+- `explainPaymentRefusal(refusal: ScreenRefusal, locale: PaymentLocale, words?: Readonly<Record<string, PaymentText>>): string`: The words of a refusal's reason (a payment function's, or the application's own when it passes `words`), or the reason itself when there are none.
+- `stateWords(state: PaymentRequestState, locale: PaymentLocale): string`: A request state's words.
+- `methodWords(method: PaymentMethod, locale: PaymentLocale): string`: A payment method's words.
+- `refundStateWords(state: RefundState, locale: PaymentLocale): string`: A refund state's words.
+- `formatDay(day: string, locale: PaymentLocale): string`: A day (`yyyy-mm-dd`) in words.
+- `dateFieldWords(locale: PaymentLocale): DateFieldWords`: A date field's words.
+- `type PaymentLocale = "en" | "pt"`: The languages the payment screens speak.
+- `type PaymentText = Record<PaymentLocale, string>`: One text in every language of the screens.
+
+### `@sharadox/payment-web-library/payment-write`
+
+- `checkMoney(money: Money, options: Pick<PaymentOptions, "currency">): number`: The cents of an amount in the company's currency, above zero.
+- `checkBasisPoints(basisPoints: number): number`: A percentage's basis points, from 1 to 10,000.
+- `checkDay(day: string): string`: A real calendar day as `yyyy-mm-dd`.
+- `checkText(text: string, maximum: number, reason: PaymentRefusalReason): string`: A text a person typed, trimmed, from 1 to `maximum` characters.
+- `announce(transaction: Kysely<PaymentDatabase>, options: PaymentOptions, event: PaymentEvent): Promise<void>`: Tells the application what happened, in the change's transaction.
+- `watchPaid(transaction: Kysely<PaymentDatabase>, options: PaymentOptions, ids: readonly string[], work: () => Promise<{ result: Result; touched?: readonly string[] }>): Promise<Result>`: Runs `work` (which changes the money on some requests), then tells the application which of them became paid (`payment-request-paid`: gates open, commissions are earned) or stopped being paid (`payment-request-reopened`).
+- `settle(transaction: Kysely<PaymentDatabase>, work: () => Promise<Result>, overrides?: readonly [string, PaymentRefusalReason][]): Promise<Result>`: Runs `work`, then the checks Postgres would run at commit (so a refusal comes from here, even inside a caller's transaction), turning the payment checks into their refusals (`allocation-too-large`, `refund-too-large`, `payment-request-canceled`, or `overrides`' for a message part) and a repeated number into `number-taken`.
+- `nextPaymentRequestNumber(transaction: Kysely<PaymentDatabase>, now: Date, timeZone: string): Promise<string>`: The next display number of the year in the company's time zone, `<year>-<0001…>`: counted under a lock held to the end of the transaction, so two requests never get the same.
+
+### `@sharadox/payment-web-library/provider-event-handle`
+
+- `PROVIDER_REFUND_REASON: "Refunded at the payment provider."`: The reason a refund made at the provider's dashboard is given.
+- `class ProviderEventEarlyError extends Error`: What a refund event names that this database hasn't committed yet: the provider retries it later.
+- `handleProviderEvent(database: Kysely<PaymentDatabase>, event: ProviderEvent, options: PaymentOptions): Promise<ProviderEventOutcome>`: Handles a provider's event (read and verified by its `readEvent`) once: another branch's event is ignored (its deployment handles it); otherwise it is recorded in `provider_event` (a replay is a `duplicate`, changing nothing) and its changes are written in the same transaction, each telling the application what happened (`payment-recorded`, `payment-request-paid`, `checkout-completed`, `refund-succeeded`, `dispute-created`…), where it issues invoices, opens gates and sends receipts.
+- `type ProviderEventOutcome = "handled" | "duplicate" | "ignored"`: What became of an event: `handled` (its changes written, once), `duplicate` (handled before: a replay), or `ignored` (another branch's, so another deployment's).
+
+### `@sharadox/payment-web-library/provider-event-sweep`
+
+- `PROVIDER_EVENT_KEPT_DAYS: 90`: How long a handled event is remembered: providers retry for a few days, so 90 is plenty.
+- `sweepProviderEvents(database: Kysely<PaymentDatabase>, properties?: { now?: Date; days?: number }): Promise<number>`: Deletes the provider events handled more than `days` (90) ago (the daily maintenance): their replays are long over.
+
+### `@sharadox/payment-web-library/refund-create`
+
+- `refundPayment(database: Kysely<PaymentDatabase>, properties: { paymentId: string; amount: Money; reason: string }, options: PaymentOptions): Promise<Refund>`: Refunds part or all of a payment, with why (Finance, after a fresh Authentication the application asks for): through the provider for a payment made through it (our refund's id as the idempotency key, the branch in its metadata; `pending` until its event says how it ended), or at once for one recorded by hand (the money given back outside).
+
+### `@sharadox/payment-web-library/refund-write`
+
+- `insertRefund(transaction: Kysely<PaymentDatabase>, payment: Payment, cents: number, reason: string, options: PaymentOptions): Promise<string>`: Writes a refund of a (locked) payment, given back first from what it has unallocated, then from its allocations, the latest first; returns the refund's id.
+- `writeRefundState(transaction: Kysely<PaymentDatabase>, refundId: string, state: RefundState, options: PaymentOptions): Promise<void>`: Puts a refund in the state its provider says (`succeeded` or `failed`; `pending` changes nothing), once: a failed refund gives its money back to the requests it came from (which stayed paid all along).
+
+### `@sharadox/payment-web-library/stripe-payment-provider`
+
+- `STRIPE_METHOD_TYPES: { card: "card"; mb-way: "mb_way"; multibanco: "multibanco"; bank-transfer: "customer_balance" }`: Each method's Stripe payment method type.
+- `createStripePaymentProvider(properties: StripePaymentProviderOptions): PaymentProvider`: The Stripe provider: Checkout Sessions (cards, MB WAY, Multibanco and SEPA bank transfers to a virtual IBAN; in the request's currency only, with Adaptive Pricing off), refunds, customers, and webhooks verified by their `Stripe-Signature` (the official `stripe` package's `constructEventAsync`) and read into this library's changes: - `checkout.session.completed` (paid: `payment-succeeded`; unpaid: `payment-processing`), `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`; - `payment_intent.succeeded`, `payment_intent.processing`, `payment_intent.payment_failed`; - `charge.refunded` (each refund it lists), `refund.updated`, `refund.failed`; - `charge.dispute.created`, `charge.dispute.closed`.
+- `interface StripePaymentProviderOptions`: How the Stripe provider reaches Stripe.
+
+### `@sharadox/payment-web-library/test-payment-configuration`
+
+- `TEST_PAYMENT_SCHEDULE: readonly PaymentScheduleStep[]`: Luis Pires Decor's payment schedule, for tests: half to accept (it unblocks the start), the rest before collection or delivery (it unblocks the delivery).
+- `TEST_PAYMENT_OPTIONS: PaymentOptions`: A company in Lisbon paid in euros, with a fixed clock (2027-01-05, 10:00 in Lisbon), for tests.
+
+### `@sharadox/payment-web-library/test-payment-database`
+
+- `createTestPaymentDatabase(): Promise<TestPaymentDatabase>`: A Postgres in memory (PGlite) with the payment tables migrated into `platform`, the connection looking there first, and a stand-in for the account system's `account.application_account` (an id): for this library's tests, and for any application's tests of payments without the account system.
+- `interface TestPaymentDatabase extends MemoryDatabase<PaymentDatabase>`: A migrated payment database in memory, with a stand-in for the account system's actor table.

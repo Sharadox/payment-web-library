@@ -43,8 +43,8 @@ importers:
         specifier: ^0.1.5
         version: 0.1.5(eslint@9.39.5)(typescript@6.0.3)
       '@sharadox/library-build-web-library':
-        specifier: ^0.3.2
-        version: 0.3.2(typescript@6.0.3)
+        specifier: 0.4.1-development.70
+        version: 0.4.1-development.70(typescript@6.0.3)
       '@sharadox/prettier-configuration-web-library':
         specifier: ^0.1.4
         version: 0.1.4
@@ -902,8 +902,8 @@ packages:
       react:
         optional: true
 
-  '@sharadox/library-build-web-library@0.3.2':
-    resolution: {integrity: sha512-6hyQbfKYbHj9hLz88Ia9Mir1aaCdamo0/0m8ijo8G70jkjgw8PPeMSC5TLEUuQmyoPM1HjPm5H6kYfaSjCUhNw==}
+  '@sharadox/library-build-web-library@0.4.1-development.70':
+    resolution: {integrity: sha512-u4Doz5sXyp4lc3iZXsJ/8cyStAjk1EyVDl/vZJrevLAWBGA3LjykNA1OQ+nNdyLmMTtshA7QsG6vkgM3oCV7Bg==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
@@ -2862,9 +2862,10 @@ snapshots:
       kysely: 0.28.21
       react: 19.3.1
 
-  '@sharadox/library-build-web-library@0.3.2(typescript@6.0.3)':
+  '@sharadox/library-build-web-library@0.4.1-development.70(typescript@6.0.3)':
     dependencies:
       sass: 1.109.0
+      typedoc: 0.28.20(typescript@6.0.3)
       typescript: 6.0.3
 
   '@sharadox/money-web-library@0.1.12(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.109.0))(react@19.3.1)':
