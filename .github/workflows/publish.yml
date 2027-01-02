@@ -1,11 +1,11 @@
-# Publishes to npm (Sharadox/git-hub-action-library): v<version> tags on index as releases, development and
-# <feature>.development pushes as prereleases under their own tag, and removes a deleted feature's tag.
+# Publishes v<version> tags on index to npm (Sharadox/git-hub-action-library), and removes the npm tag a deleted
+# feature published before same-branch linking.
 name: Publish
 on:
   push:
     tags: ["v*"]
-    branches: [development, "*.development"]
   delete:
+env: { DO_NOT_TRACK: "1", NEXT_TELEMETRY_DISABLED: "1", TURBO_TELEMETRY_DISABLED: "1", VERCEL_TELEMETRY_DISABLED: "1" }
 permissions:
   contents: write
   id-token: write
@@ -17,20 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: Sharadox/git-hub-action-library/publish@v0.4.0
+      - uses: Sharadox/git-hub-action-library/publish@4a8e3db378d44ae53b7096265d710d17086bc9d4
         with:
           tasks: format:check lint type-check test:unit test:benchmark build
-          turborepo-token: ${{ secrets.TURBOREPO_TOKEN }}
-          turborepo-team: ${{ vars.TURBOREPO_TEAM }}
-          turborepo-remote-cache-signature-key: ${{ secrets.TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY }}
-  prerelease:
-    name: Prerelease
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: Sharadox/git-hub-action-library/prerelease@v0.4.0
-        with:
           turborepo-token: ${{ secrets.TURBOREPO_TOKEN }}
           turborepo-team: ${{ vars.TURBOREPO_TEAM }}
           turborepo-remote-cache-signature-key: ${{ secrets.TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY }}
@@ -40,4 +29,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: Sharadox/git-hub-action-library/prerelease-delete@v0.4.0
+      - uses: Sharadox/git-hub-action-library/prerelease-delete@4a8e3db378d44ae53b7096265d710d17086bc9d4
