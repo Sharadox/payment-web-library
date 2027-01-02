@@ -3,10 +3,13 @@ updates:
   - package-ecosystem: npm
     directory: /
     target-branch: development
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     groups:
       minor-and-patch: { update-types: [minor, patch] }
+      major: { update-types: [major] }
     ignore:
+      # Sharadox's own libraries move through release-all and dependency-update.
+      - dependency-name: "@sharadox/*"
       # ESLint stays on 9 in every repository until eslint-config-next and the shared standard move to 10 together.
       - dependency-name: eslint
         update-types: [version-update:semver-major]
@@ -19,3 +22,8 @@ updates:
     directory: /
     target-branch: development
     schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
+    ignore:
+      # workflow-sync pins the shared action in every repository.
+      - dependency-name: Sharadox/git-hub-action-library
